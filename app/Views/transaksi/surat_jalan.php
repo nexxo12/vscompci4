@@ -340,6 +340,7 @@
                                     <th>Barang</th>
                                     <th>Kerusakan</th>
                                     <th>Status</th>
+                                    <th>Tanggal Terima</th>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
@@ -369,15 +370,21 @@
                 <div class="modal-body-sj-edit">
                     <form action="" method="POST" id="form-edit-suratjalan-service">
                         <input type="text" name="edit_suratjalan_id" id="edit_suratjalan_id" hidden>
-
-                        <select class="form-control" name="edit_suratjalan_status" id="edit_suratjalan_status">
-                            <option value="">Pilih Status</option>
-                            <option value="Proses">Proses</option>
-                            <option value="Selesai">Selesai</option>
-                            <option value="Potong Nota">Potong Nota</option>
-                            <option value="Reject">Reject</option>
-                        </select>
-                        <button type="button" class="btn btn-primary waves-effect waves-light mt-3 btn-save-edit-suratjalan-service" id="btn-save-edit-suratjalan-service" style="display: block; margin: 0 auto;">Save</button>
+                        <div class="form-group">
+                            <label for="edit_suratjalan_tgl_terima" class="font-weight-bold">Tanggal Terima</label>
+                            <input type="date" class="form-control" name="edit_suratjalan_tgl_terima" id="edit_suratjalan_tgl_terima">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_suratjalan_status" class="font-weight-bold">Status Service</label>
+                            <select class="form-control" name="edit_suratjalan_status" id="edit_suratjalan_status">
+                                <option value="">Pilih Status</option>
+                                <option value="Proses">Proses</option>
+                                <option value="Selesai">Selesai</option>
+                                <option value="Potong Nota">Potong Nota</option>
+                                <option value="Reject">Reject</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-primary waves-effect waves-light mt-3 mb-3 btn-save-edit-suratjalan-service" id="btn-save-edit-suratjalan-service" style="display: block; margin: 0 auto;">Save</button>
 
                     </form>
                 </div>

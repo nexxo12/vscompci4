@@ -6,7 +6,9 @@ $(document).ready(function() {
 $("#btn-suratjalan-service").click(function(event) {
         event.preventDefault();
         $("#ModalSuratJalan").modal("show");
-        $('#tbl-daftar-suratjalan').DataTable().destroy();
+        if ($.fn.DataTable.isDataTable('#tbl-daftar-suratjalan')) {
+            $('#tbl-daftar-suratjalan').DataTable().destroy(); // Hapus instance DataTable sebelumnya
+        }
         $('#tbl-daftar-suratjalan').DataTable({
             autoWidth: true,
             processing: true,
@@ -18,7 +20,7 @@ $("#btn-suratjalan-service").click(function(event) {
                     render: function(data, type, row) {
                         return row.edit + ' ' + row.print + ' ' + row.delete; // Gabungkan tombol edit dan delete
                     },
-                    targets: 6 // Target kolom indeks
+                    targets: 7 // Target kolom indeks
                 },
             
             ],
@@ -53,6 +55,9 @@ $("#btn-suratjalan-service").click(function(event) {
                                 return '<span class="badge bg-secondary" style="' + badgeStyle + '">Unknown</span>';
                             }
                     }
+                },
+                {
+                    data: 'SURAT_TGL_TERIMA'
                 },
                 {
                     data: 'edit', orderable: false
@@ -101,6 +106,8 @@ function edit_sj_service() {
     $(".edit_SJ").click(function(e) {
         e.preventDefault();
         $("#ModalEditSuratJalan").modal("show");
+        $('#edit_suratjalan_id').val(''); // Clear the input field
+        $('#edit_suratjalan_status').val(''); // Clear the select field
         // var noSuratService = $(this).attr('href').split('=')[1];
         $.ajax({
             type: "POST",
@@ -110,7 +117,7 @@ function edit_sj_service() {
             success: function(result) {
                 console.log(result);
                 for (var i = 0; i < result.length; i++) {
-                    $('#edit_suratjalan_id').val(result[i].SURAT_NOMOR);
+                    $('#edit_suratjalan_id').val(result[i].ID_SURAT);
                     $('#edit_suratjalan_status').val(result[i].SURAT_STATUS);
 
                 }

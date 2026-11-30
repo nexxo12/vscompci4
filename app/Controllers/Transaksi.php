@@ -644,9 +644,9 @@ class Transaksi extends BaseController
 
 	public function view_daftar_suratjalan()
 	{
-		$viewdata = $this->suratjalan->table('surat_jalan')->select('ID_SURAT, SURAT_NOMOR, SURAT_TANGGAL, SURAT_KEPADA, SURAT_BARANG, SURAT_KERUSAKAN, SURAT_STATUS')->orderBy('SURAT_TANGGAL', 'DSC')->groupBy('SURAT_NOMOR');
+		$viewdata = $this->suratjalan->table('surat_jalan')->select('ID_SURAT, SURAT_NOMOR, SURAT_TANGGAL, SURAT_KEPADA, SURAT_BARANG, SURAT_KERUSAKAN, SURAT_STATUS, SURAT_TGL_TERIMA')->orderBy('SURAT_TANGGAL', 'DSC');
 		return DataTable::of($viewdata)->add('edit', function ($row) {
-			return '<a href="/Transaksi/edit?id=' . $row->SURAT_NOMOR . '" class="edit_SJ"><button class="btn btn-warning btn-sm ti-pencil-alt" type="button" onclick="edit_sj_service()"></button></a>';
+			return '<a href="/Transaksi/edit?id=' . $row->ID_SURAT . '" class="edit_SJ"><button class="btn btn-warning btn-sm ti-pencil-alt" type="button" onclick="edit_sj_service()"></button></a>';
 		})->add('print', function ($row) {
 			return '<a href="/Transaksi/printsurat/' . $row->SURAT_NOMOR . '" class="print_SJ" target="_blank"><button class="btn btn-info btn-sm ti-printer" type="button"></button></a>';
 		})->add('delete', function ($row) {
@@ -667,7 +667,7 @@ class Transaksi extends BaseController
 	public function edit()
 	{
 		if ($this->request->isAJAX()) {
-			$nomor = $this->request->getVar('id');
+			$nomor = $this->request->getGet('id');
 			$result = $this->suratjalan->showSuratJalanService($nomor);
 			return json_encode($result);
 		}
@@ -679,6 +679,7 @@ class Transaksi extends BaseController
 			$nomor = $this->request->getVar('edit_suratjalan_id');
 			$data = [
 				'SURAT_STATUS' => $this->request->getVar('edit_suratjalan_status'),
+				'SURAT_TGL_TERIMA' => $this->request->getVar('edit_suratjalan_tgl_terima')
 			];
 			$this->suratjalan->updateSuratJalanService($nomor, $data);
 			return json_encode(['status' => 'success']);

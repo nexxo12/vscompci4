@@ -8,7 +8,7 @@ class SuratJalan extends Model
 {
     protected $table      = 'surat_jalan';
     protected $primaryKey = 'ID_SURAT';
-    protected $allowedFields = ['SURAT_NOMOR', 'SURAT_TYPE', 'SURAT_TANGGAL', 'SURAT_KEPADA', 'SURAT_ALAMAT', 'SURAT_BARANG', 'SURAT_QTY', 'SURAT_KETERANGAN', 'SURAT_SERIAL', 'SURAT_KERUSAKAN', 'SURAT_COLY', 'SURAT_STATUS'];
+    protected $allowedFields = ['SURAT_NOMOR', 'SURAT_TYPE', 'SURAT_TANGGAL', 'SURAT_KEPADA', 'SURAT_ALAMAT', 'SURAT_BARANG', 'SURAT_QTY', 'SURAT_KETERANGAN', 'SURAT_SERIAL', 'SURAT_KERUSAKAN', 'SURAT_COLY', 'SURAT_STATUS', 'SURAT_TGL_TERIMA'];
 
 
     public function RandomNumber()
@@ -33,7 +33,7 @@ class SuratJalan extends Model
 
     public function showSuratJalanService(mixed $nomor)
     {
-        return $this->select('*')->where('SURAT_NOMOR', $nomor)->findAll();
+        return $this->select('*')->where('ID_SURAT', $nomor)->findAll();
     }
 
     public function printSuratJalanService(mixed $nomor)
@@ -48,6 +48,6 @@ class SuratJalan extends Model
 
     public function updateSuratJalanService(mixed $nomor, array $data)
     {
-        return $this->where('SURAT_NOMOR', $nomor)->set($data)->update();
+        return $this->where('ID_SURAT', $nomor)->set($data)->update();
     }
 }
