@@ -24,15 +24,26 @@
                         <span> Dashboard</span>
                     </a>
                 </li>
-
+                <li>
+                    <a href="/pembelian" class="waves-effect">
+                        <i class="mdi mdi-cart-arrow-down"></i>
+                        <span>Pembelian</span>
+                    </a>
+                </li>
                 <li class="has_sub">
                     <a href="javascript:void(0);" class="waves-effect"><i class="dripicons-swap"></i><span> Transaksi </span> <span class="float-right"><i class="mdi mdi-chevron-right"></i></span></a>
                     <ul class="list-unstyled">
-                        <li><a href="/transaksi/pembelian"><i class="mdi mdi-currency-usd"></i>Pembelian</a></li>
-                        <li><a href="/transaksi/penjualan"><i class="mdi mdi-cart"></i>Penjualan</a></li>
-                        <li><a href="/transaksi/return_service"><i class="mdi mdi-wrench"></i>Return / Service</a></li>
+                        <li><a href="/transaksi/penjualan"><i class="mdi mdi-point-of-sale"></i>Penjualan</a></li>
+                        <li><a href="/transaksi/proforma"><i class="mdi mdi-invoice-plus"></i>Proforma Invoice</a></li>
                         <li><a href="/transaksi/suratjalan"><i class="mdi mdi-truck-delivery"></i>Surat Jalan</a></li>
-                        <li><a href="/transaksi/garansi"><i class="mdi mdi-timer"></i>Garansi</a></li>
+                    </ul>
+                </li>
+
+                <li class="has_sub">
+                    <a href="javascript:void(0);" class="waves-effect"><i class="mdi mdi-shield-check"></i><span> Purnajual </span> <span class="float-right"><i class="mdi mdi-chevron-right"></i></span></a>
+                    <ul class="list-unstyled">
+                        <li><a href="/purnajual/return_service"><i class="mdi mdi-wrench"></i>Return / Service</a></li>
+                        <li><a href="/purnajual/garansi"><i class="mdi mdi-timer"></i>Garansi</a></li>
                     </ul>
                 </li>
 

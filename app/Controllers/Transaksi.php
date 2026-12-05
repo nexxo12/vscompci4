@@ -687,4 +687,23 @@ class Transaksi extends BaseController
 	}
 
 	// END CONTROLLER SURAT JALAN===================================
+
+	// CONTROLLER PROFORMA INVOICE===================================
+	public function proforma()
+	{
+		$data = [
+			'tittle' => 'Proforma Invoice - VSKomputer',
+			'autonumPJ' => $this->inv_pj->invoicepj(),
+		];
+		return view('/transaksi/proforma', $data);
+	}
+
+	public function cetak_proforma()
+	{
+		$json = $this->request->getPost('data_proforma_json');
+		$data['proforma'] = json_decode($json, true);
+
+		return view('/transaksi/print_proforma', $data);
+	}
+	// END CONTROLLER PROFORMA INVOICE===================================
 }

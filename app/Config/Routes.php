@@ -36,33 +36,32 @@ $routes->setAutoRoute(true);
 $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/', 'Home::index');
 	$routes->get('/transaksi/penjualan', 'Transaksi::penjualan');
+	$routes->get('/transaksi/proforma', 'Transaksi::proforma');
 	$routes->get('/master_customer', 'Master::customer');
 	$routes->get('/master_supplier', 'Master::supplier');
 	$routes->get('/laporan/penjualan', 'Finance::laporan_penjualan');
-	$routes->get('/transaksi/garansi', 'Transaksi::garansi');
-	$routes->get('/transaksi/pembelian', 'Transaksi::pembelian');
+	$routes->get('/purnajual/garansi', 'Transaksi::garansi');
+	$routes->get('/pembelian', 'Transaksi::pembelian');
 	$routes->get('/laporan/pembelian', 'Finance::laporanbl');
 	$routes->get('/laporan/laba', 'Finance::laba');
 	$routes->get('/laporan/buku_kas', 'Finance::buku_kas');
 	$routes->get('/laporan/penjualan', 'Finance::view_invoice');
 	$routes->get('/transaksi/penjualan/addbarang', 'Transaksi::addbarang');
 	$routes->get('/laporan/penjualan/delete-invoice/(:segment)', 'Finance::deleteInvoicePenjualan/$1');
+	$routes->get('/transaksi/pembelian/deletePembelian/(:segment)', 'Transaksi::deletePembelian/$1');
+
 	// Tambahkan route admin lainnya di sini...
 });
 
 $routes->get('/login', 'Auth::index');
 $routes->post('Auth/login', 'Auth::proses_login');
 $routes->get('Auth/logout', 'Auth::logout');
-// $routes->get('/', 'Home::index');
-// $routes->get('/transaksi/pembelian', 'Transaksi::pembelian');
-$routes->get('/transaksi/pembelian/deletePembelian/(:segment)', 'Transaksi::deletePembelian/$1');
 
-// $routes->get('/transaksi/penjualan', 'Transaksi::penjualan');
+
 $routes->get('/transaksi/penjualan/print/(:segment)', 'Transaksi::printnota/$1');
 $routes->get('/transaksi/suratjalan/printsurat/(:segment)', 'Transaksi::printsurat/$1');
 $routes->get('/transaksi/return_service/print/(:segment)', 'Transaksi::printreturn/$1');
-$routes->get('/transaksi/return_service', 'Transaksi::serviceReturn');
-// $routes->get('/transaksi/garansi', 'Transaksi::garansi');
+$routes->get('/purnajual/return_service', 'Transaksi::serviceReturn');
 $routes->get('/transaksi/suratjalan', 'Transaksi::suratJalan');
 
 $routes->get('/master_barang', 'Master::barang');
