@@ -2,7 +2,9 @@
 <html>
 <?php
 
-/** @var string $tittle */
+/** @var string $tittle
+ * @var mixed $id_supp
+ */
 ?>
 
 <head>
@@ -65,49 +67,111 @@
                         <!-- end page title end breadcrumb -->
 
                         <div class="row">
-                            <div class="col-lg-6">
+                            <!-- KOLOM KIRI: FORM INPUT DATA SUPPLIER -->
+                            <div class="col-lg-4">
                                 <div class="card m-b-30">
                                     <div class="card-body">
+                                        <h4 class="mt-0 header-title mb-4">Input Data Supplier</h4>
 
-                                        <h4 class="mt-0 header-title">HTML Highlight</h4>
-                                        <p class="text-muted m-b-30 font-14">Prism is a lightweight, extensible syntax highlighter, built with modern web standards in mind.</p>
+                                        <form id="form_tambah_supplier" method="POST">
+                                            <div class="form-group">
+                                                <label for="id_supp">ID Supplier <span class="text-muted small">(Auto Generate)</span></label>
+                                                <input type="text" class="form-control bg-light font-weight-bold" name="id_supp" id="id_supp" value="<?= esc($id_supp) ?>" readonly>
+                                            </div>
 
-                                        <pre class=" language-markup"><code class=" language-markup">
-&lt;html&gt;
-    &lt;!-- this is a comment --&gt;
-    &lt;head&gt;
-        &lt;title&gt;HTML Example&lt;/title&gt;
-    &lt;/head&gt;
-    &lt;body&gt;
-        The indentation tries to be &lt;em&gt;somewhat &amp;quot;do what
-        I mean&amp;quot;&lt;/em&gt;... but might not match your style.
-    &lt;/body&gt;
-&lt;/html&gt;
-                                            </code></pre>
+                                            <div class="form-group">
+                                                <label for="nama">Nama Supplier <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" name="nama" id="nama" maxlength="100" placeholder="Masukkan nama supplier" required>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="alamat">Alamat</label>
+                                                <textarea class="form-control" name="alamat" id="alamat" rows="3" maxlength="200" placeholder="Masukkan alamat lengkap supplier"></textarea>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="no_hp">No. HP / Telepon</label>
+                                                <input type="text" class="form-control" name="no_hp" id="no_hp" maxlength="15" placeholder="Contoh: 08123456789">
+                                            </div>
+
+                                            <div class="text-right mt-4">
+                                                <button type="reset" class="btn btn-secondary waves-effect mr-1">Reset</button>
+                                                <button type="submit" class="btn btn-primary waves-effect waves-light" id="btn_simpan_supplier">
+                                                    <i class="fa fa-save mr-1"></i> Simpan
+                                                </button>
+                                            </div>
+                                        </form>
                                     </div>
                                 </div>
-                            </div> <!-- end col -->
+                            </div>
 
-                            <div class="col-lg-6">
+                            <!-- KOLOM KANAN: DAFTAR DATA SUPPLIER (DATATABLE) -->
+                            <div class="col-lg-8">
                                 <div class="card m-b-30">
                                     <div class="card-body">
+                                        <h4 class="mt-0 header-title mb-4">Daftar Data Supplier</h4>
 
-                                        <h4 class="mt-0 header-title">Css Highlight</h4>
-                                        <p class="text-muted m-b-30 font-14">Prism is a lightweight, extensible syntax highlighter, built with modern web standards in mind.</p>
-
-                                        <pre class="line-numbers">
-            <code class="language-css">
-.example {
-    font-family: Georgia, Times, serif;
-    color: #555;
-    text-align: center;
-}</code>
-            </pre>
+                                        <div class="table-responsive">
+                                            <table id="tbl-supplier" class="table table-bordered table-striped dt-responsive nowrap" style="width: 100%;">
+                                                <thead class="thead-light">
+                                                    <tr>
+                                                        <th width="14%">ID Supp</th>
+                                                        <th width="25%">Nama Supplier</th>
+                                                        <th>Alamat</th>
+                                                        <th width="16%">No. HP</th>
+                                                        <th width="13%" class="text-center">Aksi</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody></tbody>
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
-                            </div> <!-- end col -->
+                            </div>
+                        </div>
 
-                        </div> <!-- end row -->
+                        <!-- MODAL EDIT SUPPLIER -->
+                        <div class="modal fade" id="ModalEditSupplier" tabindex="-1" role="dialog" aria-labelledby="ModalEditSupplierLabel" aria-hidden="true">
+                            <div class="modal-dialog" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="ModalEditSupplierLabel">Edit Data Supplier</h5>
+                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">×</span>
+                                        </button>
+                                    </div>
+                                    <form id="form_edit_supplier" method="POST">
+                                        <div class="modal-body">
+                                            <div class="form-group">
+                                                <label for="edit_id_supp">ID Supplier</label>
+                                                <input type="text" class="form-control bg-light font-weight-bold" name="edit_id_supp" id="edit_id_supp" readonly>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="edit_nama">Nama Supplier <span class="text-danger">*</span></label>
+                                                <input type="text" class="form-control" name="edit_nama" id="edit_nama" maxlength="100" required>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="edit_alamat">Alamat</label>
+                                                <textarea class="form-control" name="edit_alamat" id="edit_alamat" rows="3" maxlength="200"></textarea>
+                                            </div>
+
+                                            <div class="form-group">
+                                                <label for="edit_no_hp">No. HP / Telepon</label>
+                                                <input type="text" class="form-control" name="edit_no_hp" id="edit_no_hp" maxlength="15">
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary waves-effect" data-dismiss="modal">Batal</button>
+                                            <button type="submit" class="btn btn-primary waves-effect waves-light" id="btn_update_supplier">
+                                                <i class="fa fa-save mr-1"></i> Update
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
 
                     </div><!-- container -->
 
@@ -123,5 +187,6 @@
     <!-- END wrapper -->
     <?= $this->include('layout/footer_js'); ?>
 </body>
+<script src="/assets/js/supplier.js"></script>
 
 </html>

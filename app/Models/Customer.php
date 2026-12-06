@@ -8,11 +8,24 @@ class Customer extends Model
 {
     protected $table      = 'pelanggan';
     protected $primaryKey = 'ID_PELANGGAN';
-    // protected $allowedFields = ['ID_SUPP', 'NAMA', 'ALAMAT', 'NO_HP'];
+    protected $useAutoIncrement = false;
+    protected $returnType       = 'array';
+    protected $allowedFields    = ['ID_PELANGGAN', 'NAMA', 'ALAMAT_CUST', 'HP'];
 
 
-    public function showcustomer()
+    public function generateIdCustomer(): string
     {
-        return $this->select('*')->findAll();
+        $totalData = $this->countAllResults();
+        $urutan    = $totalData + 1;
+        $idBaru    = (string) $urutan;
+
+        // Pengaman: jika sebelumnya ada data yang dihapus sehingga nomor bentrok,
+        // naikkan urutan +1 sampai ditemukan ID_PELANGGAN yang belum terpakai
+        while ($this->where('ID_PELANGGAN', $idBaru)->countAllResults() > 0) {
+            $urutan++;
+            $idBaru = (string) $urutan;
+        }
+
+        return $idBaru;
     }
 }

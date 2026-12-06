@@ -49,7 +49,8 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/transaksi/penjualan/addbarang', 'Transaksi::addbarang');
 	$routes->get('/laporan/penjualan/delete-invoice/(:segment)', 'Finance::deleteInvoicePenjualan/$1');
 	$routes->get('/transaksi/pembelian/deletePembelian/(:segment)', 'Transaksi::deletePembelian/$1');
-
+	$routes->get('/master_customer', 'Master::customer');
+	$routes->get('/master_supplier', 'Master::supplier');
 	// Tambahkan route admin lainnya di sini...
 });
 
@@ -65,8 +66,6 @@ $routes->get('/purnajual/return_service', 'Transaksi::serviceReturn');
 $routes->get('/transaksi/suratjalan', 'Transaksi::suratJalan');
 
 $routes->get('/master_barang', 'Master::barang');
-// $routes->get('/master_customer', 'Master::customer');
-// $routes->get('/master_supplier', 'Master::supplier');
 
 $routes->get('/karyawan', 'Finance::index');
 $routes->get('/karyawan/pengaturan', 'Finance::setting');

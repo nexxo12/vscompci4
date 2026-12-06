@@ -142,9 +142,120 @@ class Master extends BaseController
 	public function customer()
 	{
 		$data = [
-			'tittle' => 'Master Customer - VSKomputer'
+			'tittle' => 'Master Customer - VSKomputer',
+			'id_pelanggan' => $this->customer->generateIdCustomer(),
 		];
 		return view('/master/masterCust', $data);
+	}
+
+	public function viewdata_customer()
+	{
+		if ($this->request->isAJAX()) {
+			$db      = \Config\Database::connect();
+			$builder = $db->table('pelanggan')
+				->select('ID_PELANGGAN, NAMA, ALAMAT_CUST, HP')
+				// Urutkan secara numerik agar ID "10" tampil di atas "9" meski bertipe varchar
+				->orderBy('CAST(ID_PELANGGAN AS UNSIGNED)', 'DESC', false);
+
+			return DataTable::of($builder)
+				->add('action', function ($row) {
+					return '
+                        <button type="button" class="btn btn-warning btn-sm btn-edit-customer" data-id="' . esc($row->ID_PELANGGAN) . '" title="Edit Customer">
+                            <i class="fa fa-edit"></i>
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm btn-hapus-customer" data-id="' . esc($row->ID_PELANGGAN) . '" data-nama="' . esc($row->NAMA) . '" title="Hapus Customer">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    ';
+				})
+				->toJson(true);
+		}
+	}
+
+	public function simpan_customer()
+	{
+		if ($this->request->isAJAX()) {
+			$nama       = trim((string) $this->request->getPost('nama'));
+			$alamatCust = trim((string) $this->request->getPost('alamat_cust'));
+			$hp         = trim((string) $this->request->getPost('hp'));
+
+			if ($nama === '') {
+				return $this->response->setJSON([
+					'status'  => 'error',
+					'message' => 'Nama customer wajib diisi.',
+				]);
+			}
+
+			// Generate ulang PK tepat saat proses simpan agar selalu akurat
+			$idBaru = $this->customer->generateIdCustomer();
+
+			$this->customer->insert([
+				'ID_PELANGGAN' => $idBaru,
+				'NAMA'         => $nama,
+				'ALAMAT_CUST'  => $alamatCust !== '' ? $alamatCust : null,
+				'HP'           => $hp !== '' ? $hp : null,
+			]);
+
+			return $this->response->setJSON([
+				'status'  => 'success',
+				'message' => 'Data customer berhasil disimpan.',
+				'next_id' => $this->customer->generateIdCustomer(),
+			]);
+		}
+	}
+
+	public function edit_customer()
+	{
+		if ($this->request->isAJAX()) {
+			$id   = $this->request->getPost('id');
+			$data = $this->customer->find($id);
+
+			return $this->response->setJSON($data);
+		}
+	}
+
+	// 5. Memperbarui data customer berdasarkan ID_PELANGGAN
+	public function update_customer()
+	{
+		if ($this->request->isAJAX()) {
+			$id         = $this->request->getPost('edit_id_pelanggan');
+			$nama       = trim((string) $this->request->getPost('edit_nama'));
+			$alamatCust = trim((string) $this->request->getPost('edit_alamat_cust'));
+			$hp         = trim((string) $this->request->getPost('edit_hp'));
+
+			if ($nama === '') {
+				return $this->response->setJSON([
+					'status'  => 'error',
+					'message' => 'Nama customer tidak boleh kosong.',
+				]);
+			}
+
+			$this->customer->update($id, [
+				'NAMA'        => $nama,
+				'ALAMAT_CUST' => $alamatCust !== '' ? $alamatCust : null,
+				'HP'          => $hp !== '' ? $hp : null,
+			]);
+
+			return $this->response->setJSON([
+				'status'  => 'success',
+				'message' => 'Data customer berhasil diperbarui.',
+			]);
+		}
+	}
+
+	// 6. Menghapus data customer berdasarkan ID_PELANGGAN
+	public function hapus_customer()
+	{
+		if ($this->request->isAJAX()) {
+			$id = $this->request->getPost('id');
+			$this->customer->delete($id);
+
+			return $this->response->setJSON([
+				'status'  => 'success',
+				'message' => 'Data customer berhasil dihapus.',
+				'next_id' => $this->customer->generateIdCustomer(),
+			]);
+		}
 	}
 
 
@@ -153,8 +264,119 @@ class Master extends BaseController
 	public function supplier()
 	{
 		$data = [
-			'tittle' => 'Master Supplier - VSKomputer'
+			'tittle' => 'Master Supplier - VSKomputer',
+			'id_supp' => $this->supplier->generateIdSupplier(),
 		];
 		return view('/master/masterSupplier', $data);
+	}
+
+	// 2. Menyediakan data server-side untuk DataTables Hermawan + Tombol Edit & Delete
+	public function viewdata_supplier()
+	{
+		if ($this->request->isAJAX()) {
+			$db      = \Config\Database::connect();
+			$builder = $db->table('supplier')
+				->select('ID_SUPP, NAMA, ALAMAT, NO_HP')
+				->orderBy('ID_SUPP', 'DESC');
+
+			return DataTable::of($builder)
+				->add('action', function ($row) {
+					return '
+                        <button type="button" class="btn btn-warning btn-sm btn-edit-supplier" data-id="' . $row->ID_SUPP . '" title="Edit Supplier">
+                            <i class="fa fa-edit"></i>
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm btn-hapus-supplier" data-id="' . $row->ID_SUPP . '" data-nama="' . esc($row->NAMA) . '" title="Hapus Supplier">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    ';
+				})
+				->toJson(true);
+		}
+	}
+
+	// 3. Menyimpan data supplier baru ke database
+	public function simpan_supplier()
+	{
+		if ($this->request->isAJAX()) {
+			$nama   = trim((string) $this->request->getPost('nama'));
+			$alamat = trim((string) $this->request->getPost('alamat'));
+			$noHp   = trim((string) $this->request->getPost('no_hp'));
+
+			if ($nama === '') {
+				return $this->response->setJSON([
+					'status'  => 'error',
+					'message' => 'Nama supplier wajib diisi.',
+				]);
+			}
+
+			// Generate ulang PK tepat saat proses simpan agar akurat
+			$idBaru = $this->supplier->generateIdSupplier();
+
+			$this->supplier->insert([
+				'ID_SUPP' => $idBaru,
+				'NAMA'    => $nama,
+				'ALAMAT'  => $alamat !== '' ? $alamat : null,
+				'NO_HP'   => $noHp !== '' ? $noHp : null,
+			]);
+
+			return $this->response->setJSON([
+				'status'  => 'success',
+				'message' => 'Data supplier berhasil disimpan.',
+				'next_id' => $this->supplier->generateIdSupplier(),
+			]);
+		}
+	}
+
+	// 4. Mengambil 1 baris data berdasarkan ID_SUPP untuk ditampilkan di Modal Edit
+	public function edit_supplier()
+	{
+		if ($this->request->isAJAX()) {
+			$id   = $this->request->getPost('id');
+			$data = $this->supplier->find($id);
+
+			return $this->response->setJSON($data);
+		}
+	}
+
+	public function update_supplier()
+	{
+		if ($this->request->isAJAX()) {
+			$id     = $this->request->getPost('edit_id_supp');
+			$nama   = trim((string) $this->request->getPost('edit_nama'));
+			$alamat = trim((string) $this->request->getPost('edit_alamat'));
+			$noHp   = trim((string) $this->request->getPost('edit_no_hp'));
+
+			if ($nama === '') {
+				return $this->response->setJSON([
+					'status'  => 'error',
+					'message' => 'Nama supplier tidak boleh kosong.',
+				]);
+			}
+
+			$this->supplier->update($id, [
+				'NAMA'   => $nama,
+				'ALAMAT' => $alamat !== '' ? $alamat : null,
+				'NO_HP'  => $noHp !== '' ? $noHp : null,
+			]);
+
+			return $this->response->setJSON([
+				'status'  => 'success',
+				'message' => 'Data supplier berhasil diperbarui.',
+			]);
+		}
+	}
+
+	public function hapus_supplier()
+	{
+		if ($this->request->isAJAX()) {
+			$id = $this->request->getPost('id');
+			$this->supplier->delete($id);
+
+			return $this->response->setJSON([
+				'status'  => 'success',
+				'message' => 'Data supplier berhasil dihapus.',
+				'next_id' => $this->supplier->generateIdSupplier(),
+			]);
+		}
 	}
 }
