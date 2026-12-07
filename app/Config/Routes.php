@@ -46,11 +46,19 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/laporan/laba', 'Finance::laba');
 	$routes->get('/laporan/buku_kas', 'Finance::buku_kas');
 	$routes->get('/laporan/penjualan', 'Finance::view_invoice');
+	$routes->get('/laporan/neraca', 'Neraca::neraca');
 	$routes->get('/transaksi/penjualan/addbarang', 'Transaksi::addbarang');
 	$routes->get('/laporan/penjualan/delete-invoice/(:segment)', 'Finance::deleteInvoicePenjualan/$1');
 	$routes->get('/transaksi/pembelian/deletePembelian/(:segment)', 'Transaksi::deletePembelian/$1');
 	$routes->get('/master_customer', 'Master::customer');
 	$routes->get('/master_supplier', 'Master::supplier');
+
+	$routes->get('neraca', 'Neraca::index');
+	$routes->post('neraca/preview_otomatis', 'Neraca::preview_otomatis');
+	$routes->post('neraca/simpan', 'Neraca::simpan');
+	$routes->post('neraca/viewdata_neraca', 'Neraca::viewdata_neraca');
+	$routes->post('neraca/hapus', 'Neraca::hapus');
+	$routes->get('neraca/cetak/(:num)', 'Neraca::cetak/$1');
 	// Tambahkan route admin lainnya di sini...
 });
 
