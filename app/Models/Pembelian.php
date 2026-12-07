@@ -42,6 +42,32 @@ class Pembelian extends Model
             ->join('supplier', 'supplier.ID_SUPP = pembelian_barang.ID_SUPP')->orderBy('ID_BELI', 'DESC')->findAll();
     }
 
+    public function ringkasanPembayaran(?string $startDate = null, ?string $endDate = null): array
+    {
+        $today = $this->db->escape(date('Y-m-d'));
+        $unpaidCondition = "LOWER(TRIM(COALESCE(BUY_PAYMENT, ''))) = 'tempo'
+            AND COALESCE(BUY_TGL_PELUNASAN, '0000-00-00') IN ('', '0000-00-00')";
+        $missingDueDate = "(BUY_TGL_TEMPO IS NULL OR BUY_TGL_TEMPO IN ('', '0000-00-00'))";
+        $hasDueDate = "(BUY_TGL_TEMPO IS NOT NULL AND BUY_TGL_TEMPO NOT IN ('', '0000-00-00'))";
+        $amount = 'COALESCE(JUMLAH, 0) * COALESCE(HARGA_BELI, 0)';
+
+        $builder = $this->db->table('pembelian_barang')
+            ->select("COALESCE(SUM(CASE WHEN {$unpaidCondition} AND {$hasDueDate} AND BUY_TGL_TEMPO < {$today} THEN {$amount} ELSE 0 END), 0) AS total_overdue", false)
+            ->select("COALESCE(SUM(CASE WHEN {$unpaidCondition} AND ({$missingDueDate} OR BUY_TGL_TEMPO >= {$today}) THEN {$amount} ELSE 0 END), 0) AS total_belum_lunas", false);
+
+        if ($startDate && $endDate) {
+            $builder->where('TGL_BELI >=', $startDate)
+                ->where('TGL_BELI <=', $endDate);
+        }
+
+        $row = $builder->get()->getRowArray();
+
+        return [
+            'total_belum_lunas' => (float) ($row['total_belum_lunas'] ?? 0),
+            'total_overdue' => (float) ($row['total_overdue'] ?? 0),
+        ];
+    }
+
     public function showpembelianbyID(mixed $id)
     {
         return $this->table('pembelian_barang')->select('*')

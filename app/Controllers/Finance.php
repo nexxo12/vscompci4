@@ -355,6 +355,16 @@ class Finance extends BaseController
 		return view('/finance/laporan_bl', $data);
 	}
 
+	public function ringkasanPembelian()
+	{
+		$startDate = $this->request->getGet('start_date');
+		$endDate = $this->request->getGet('end_date');
+
+		return $this->response->setJSON(
+			$this->pembelian->ringkasanPembayaran($startDate, $endDate)
+		);
+	}
+
 	public function showpembelianAll()
 	{
 		// 1. Ambil instance request aktif dari CodeIgniter 4

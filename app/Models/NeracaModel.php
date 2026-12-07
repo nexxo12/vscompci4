@@ -154,7 +154,7 @@ class NeracaModel extends Model
         // === AKHIR PERUBAHAN ===
         $referensiSaldoKas = (float) ($rowKasSistem['saldo_kas'] ?? 0);
 
-        // 7. SALDO LABA DITAHAN (Akumulasi laba bersih PT dari tahun-tahun sebelumnya sejak 1 Okt 2026)
+        // 7. SALDO LABA DITAHAN (analogi tabungan laba bersih PT sebelum tahun berjalan, mulai 1 Okt 2026 s/d 31 Des 2026)
         // === DIPERBARUI: Tambahkan filter >= $tanggalMulaiPt (untuk tahun 2026 hasilnya otomatis Rp 0) ===
         $rowLabaLalu = $db->table('inv_penjualan')
             ->select('COALESCE(SUM(COALESCE(laba_bersih, 0)), 0) AS laba_lalu', false)

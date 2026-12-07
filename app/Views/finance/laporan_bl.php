@@ -83,6 +83,25 @@
                             </div>
                         </div>
                         <div class="row">
+                            <div class="col-md-6">
+                                <div class="card border-warning">
+                                    <div class="card-body py-3">
+                                        <div class="text-muted">Total Pembelian Belum Lunas</div>
+                                        <h5 class="mb-0 text-warning" id="total-belum-lunas">Rp 0</h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card border-danger">
+                                    <div class="card-body py-3">
+                                        <div class="text-muted">Total Pembelian Terlambat (Overdue)</div>
+                                        <h5 class="mb-0 text-danger" id="total-overdue">Rp 0</h5>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <br>
+                        <div class="row">
                             <div class="col-lg-12">
                                 <div class="card m-b-30">
                                     <div class="card-body">

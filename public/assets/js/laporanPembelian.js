@@ -1,4 +1,28 @@
 $(document).ready(function() {
+   function formatRupiah(value) {
+        return 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+   }
+
+   function muatRingkasanPembelian() {
+        $.ajax({
+            url: '/laporan/pembelian/ringkasan',
+            type: 'GET',
+            data: {
+                start_date: $('#start_date').val(),
+                end_date: $('#end_date').val()
+            },
+            dataType: 'json',
+            success: function(response) {
+                $('#total-belum-lunas').text(formatRupiah(response.total_belum_lunas));
+                $('#total-overdue').text(formatRupiah(response.total_overdue));
+            },
+            error: function() {
+                $('#total-belum-lunas, #total-overdue').text('Gagal memuat');
+                Swal.fire('Gagal', 'Ringkasan status pembelian tidak dapat dimuat.', 'error');
+            }
+        });
+   }
+
    var table = $('#tbl-laporan-pembelian').DataTable({
             autoWidth: true,
             processing: true,
@@ -83,7 +107,7 @@ $(document).ready(function() {
                     searchable: false,
                     orderable: false,
                     render: function(data, type, row) {
-                        var pembayaran = row.BUY_PAYMENT ? row.BUY_PAYMENT.toLowerCase() : ''; 
+                        var pembayaran = row.BUY_PAYMENT ? row.BUY_PAYMENT.trim().toLowerCase() : '';
                         var tglPelunasan = row.BUY_TGL_PELUNASAN;
                         var tglJatuhTempo = row.BUY_TGL_TEMPO;
 
@@ -103,9 +127,13 @@ $(document).ready(function() {
                                 var hariIni = new Date();
                                 hariIni.setHours(0, 0, 0, 0); // Reset jam agar kalkulasi tanggal akurat
 
+                                if (!tglJatuhTempo || tglJatuhTempo === '0000-00-00') {
+                                    return '<span class="badge bg-warning text-dark">Belum Lunas</span>';
+                                }
+
                                 var jatuhTempo = new Date(tglJatuhTempo);
 
-                                if (hariIni <= jatuhTempo) {
+                                if (isNaN(jatuhTempo.getTime()) || hariIni <= jatuhTempo) {
                                     return '<span class="badge bg-warning text-dark">Belum Lunas</span>';
                                 } else {
                                     return '<span class="badge bg-danger">Terlambat (Overdue)</span>';
@@ -123,9 +151,12 @@ $(document).ready(function() {
 
             ]
     });
+    muatRingkasanPembelian();
+
     $('#btn-filter').on('click', function(e) {
         e.preventDefault();
         table.ajax.reload();
+        muatRingkasanPembelian();
     });
 
     $('#btn-reset').on('click', function(e) {
@@ -133,6 +164,7 @@ $(document).ready(function() {
         $('#start_date').val('');
         $('#end_date').val('');
         table.ajax.reload();
+        muatRingkasanPembelian();
     });
     
 });
