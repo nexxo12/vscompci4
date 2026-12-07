@@ -28,4 +28,9 @@ class Customer extends Model
 
         return $idBaru;
     }
+
+    public function showcustomer()
+    {
+        return $this->findAll();
+    }
 }

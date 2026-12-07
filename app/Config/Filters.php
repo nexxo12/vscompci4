@@ -31,7 +31,21 @@ class Filters extends BaseConfig
 	public $globals = [
 		'before' => [
 			// 'honeypot',
-			// 'csrf',
+			// 'csrf' => ['except' => [
+			// 	// Tambahkan URI AJAX lama di sini jika muncul 403, contoh:
+			// 	'/Transaksi/refreshid_Pembelian',
+			// 	'/master/refreshid_masterbarang',
+			// 	'/Transaksi/showlistbarang',
+			// 	'/Transaksi/refreshidpj',
+			// 	'/Transaksi/Subtotal',
+			// 	'/Transaksi/TotalHarga',
+			// 	'/Transaksi/GetDP',
+			// 	'/Transaksi/GetDiskon',
+			// 	'/Transaksi/GetNamaCustomer',
+			// 	'/Transaksi/GetCatatan',
+			// 	'/Transaksi/GetSumModal',
+			// 	'Auth/login',
+			// ]],
 		],
 		'after'  => [
 			'toolbar',

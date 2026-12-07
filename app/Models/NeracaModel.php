@@ -36,14 +36,38 @@ class NeracaModel extends Model
 
     /**
      * Menarik data otomatis dari tabel transaksi & master per tanggal cut-off
+     * Berlaku khusus mulai operasional PT: 1 Oktober 2026
      */
     public function hitungPosisiOtomatis(string $tanggalCutoff): array
     {
-        $db            = \Config\Database::connect();
-        $tahunBerjalan = date('Y', strtotime($tanggalCutoff));
-        $tabelBarang   = 'master_barang'; // Sesuaikan jika nama tabel master barang Anda berbeda
+        $db             = \Config\Database::connect();
+        $tabelBarang    = 'master_barang';
 
-        // === DIPERBARUI: Daftar KATEGORI_KAS non-beban pada tabel buku_kas ===
+        // === TAMBAHAN: Tanggal mulai operasional PT (setelah pendirian akhir Sept 2026) ===
+        $tanggalMulaiPt = '2026-10-01';
+
+        // Pengaman jika user memilih tanggal cut-off sebelum PT mulai beroperasi
+        if ($tanggalCutoff < $tanggalMulaiPt) {
+            return [
+                'persediaan_barang'   => 0,
+                'piutang_usaha'       => 0,
+                'utang_usaha'         => 0,
+                'laba_penjualan'      => 0,
+                'beban_operasional'   => 0,
+                'laba_tahun_berjalan' => 0,
+                'laba_ditahan'        => 0,
+                'modal_disetor'       => 0,
+                'referensi_saldo_kas' => 0,
+            ];
+        }
+
+        $tahunBerjalan      = date('Y', strtotime($tanggalCutoff));
+        $awalTahunKalender  = $tahunBerjalan . '-01-01';
+        // Untuk tahun 2026 batas awalnya 2026-10-01; untuk tahun 2027 dst otomatis 1 Januari
+        $batasAwalTahunIni  = max($tanggalMulaiPt, $awalTahunKalender);
+        // === AKHIR TAMBAHAN ===
+
+        // Daftar KATEGORI_KAS non-beban pada tabel buku_kas
         $kategoriNonBeban = [
             '',
             'Aktivitas Pendanaan',
@@ -51,20 +75,22 @@ class NeracaModel extends Model
             'Pendapatan Usaha',
             'Aktiva Tetap (ASET)',
         ];
-        // === AKHIR PERUBAHAN ===
 
-        // 1. PERSEDIAAN BARANG DAGANG (dari Master Barang: STOK * HARGA_BELI_MASTER)
+        // 1. PERSEDIAAN BARANG DAGANG (Master Barang: STOK * HARGA_BELI_MASTER, khusus STOK > 0)
+        // === DIPERBARUI: Menambahkan filter STOK > 0 ===
         $rowPersediaan = $db->table($tabelBarang)
             ->select('COALESCE(SUM(COALESCE(STOK, 0) * COALESCE(HARGA_BELI_MASTER, 0)), 0) AS total_persediaan', false)
             ->where('STOK >', 0)
             ->get()
             ->getRowArray();
+        // === AKHIR PERUBAHAN ===
         $persediaan = (float) ($rowPersediaan['total_persediaan'] ?? 0);
 
-        // 2. PIUTANG USAHA (dari inv_penjualan)
-        // === DIPERBARUI: Kecualikan 'selesai' sehingga hanya INV_STATUS = 'pending' yang dihitung sebagai piutang ===
+        // 2. PIUTANG USAHA (dari inv_penjualan mulai 1 Okt 2026 s/d tanggal cut-off)
+        // === DIPERBARUI: Tambahkan filter TGL_TRX >= $tanggalMulaiPt ===
         $rowPiutang = $db->table('inv_penjualan')
             ->select('COALESCE(SUM(COALESCE(GRAND_TOTAL, 0)), 0) AS total_piutang', false)
+            ->where('TGL_TRX >=', $tanggalMulaiPt)
             ->where('TGL_TRX <=', $tanggalCutoff)
             ->whereNotIn('LOWER(TRIM(COALESCE(INV_STATUS, "")))', ['', 'selesai'])
             ->get()
@@ -72,10 +98,11 @@ class NeracaModel extends Model
         // === AKHIR PERUBAHAN ===
         $piutangUsaha = (float) ($rowPiutang['total_piutang'] ?? 0);
 
-        // 3. UTANG USAHA (dari pembelian_barang)
-        // === DIPERBARUI: Kecualikan BUY_PAYMENT = 'lunas' & default BUY_TGL_TEMPO = '0000-00-00' ===
+        // 3. UTANG USAHA (dari pembelian_barang mulai 1 Okt 2026 s/d tanggal cut-off)
+        // === DIPERBARUI: Tambahkan filter TGL_BELI >= $tanggalMulaiPt ===
         $rowUtang = $db->table('pembelian_barang')
             ->select('COALESCE(SUM(COALESCE(JUMLAH, 0) * COALESCE(HARGA_BELI, 0)), 0) AS total_utang', false)
+            ->where('TGL_BELI >=', $tanggalMulaiPt)
             ->where('TGL_BELI <=', $tanggalCutoff)
             ->whereNotIn('LOWER(TRIM(COALESCE(BUY_PAYMENT, "")))', ['', 'lunas']) // hanya mengambil 'belum lunas'
             ->whereNotIn('COALESCE(BUY_TGL_TEMPO, "")', ['0000-00-00'])           // default '0000-00-00' milik status 'lunas' dikecualikan
@@ -89,11 +116,11 @@ class NeracaModel extends Model
         // === AKHIR PERUBAHAN ===
         $utangUsaha = (float) ($rowUtang['total_utang'] ?? 0);
 
-        // 4. LABA BERSIH PENJUALAN TAHUN BERJALAN (dari inv_penjualan)
-        // === DIPERBARUI: Hanya mengecualikan status kosong ('pending' & 'selesai' tetap dihitung sebagai penjualan valid) ===
+        // 4. LABA BERSIH PENJUALAN TAHUN BERJALAN (mulai $batasAwalTahunIni s/d tanggal cut-off)
+        // === DIPERBARUI: Menggunakan rentang $batasAwalTahunIni s/d $tanggalCutoff ===
         $rowLabaJual = $db->table('inv_penjualan')
             ->select('COALESCE(SUM(COALESCE(laba_bersih, 0)), 0) AS laba_penjualan', false)
-            ->where('YEAR(TGL_TRX)', $tahunBerjalan)
+            ->where('TGL_TRX >=', $batasAwalTahunIni)
             ->where('TGL_TRX <=', $tanggalCutoff)
             ->whereNotIn('LOWER(TRIM(COALESCE(INV_STATUS, "")))', [''])
             ->get()
@@ -101,11 +128,11 @@ class NeracaModel extends Model
         // === AKHIR PERUBAHAN ===
         $labaPenjualan = (float) ($rowLabaJual['laba_penjualan'] ?? 0);
 
-        // 5. BEBAN OPERASIONAL TAHUN BERJALAN (Listrik, WiFi, dll. dari buku_kas)
-        // === DIPERBARUI: Menggunakan $kategoriNonBeban sesuai isi KATEGORI_KAS di database ===
+        // 5. BEBAN OPERASIONAL TAHUN BERJALAN (Listrik, WiFi, dll. dari buku_kas mulai $batasAwalTahunIni)
+        // === DIPERBARUI: Menggunakan rentang $batasAwalTahunIni s/d $tanggalCutoff ===
         $rowBebanOps = $db->table('buku_kas')
             ->select('COALESCE(SUM(COALESCE(PENGELUARAN_KAS, 0)), 0) AS total_beban', false)
-            ->where('YEAR(TANGGAL_KAS)', $tahunBerjalan)
+            ->where('TANGGAL_KAS >=', $batasAwalTahunIni)
             ->where('TANGGAL_KAS <=', $tanggalCutoff)
             ->whereNotIn('LOWER(TRIM(COALESCE(KATEGORI_KAS, "")))', $kategoriNonBeban)
             ->get()
@@ -116,18 +143,22 @@ class NeracaModel extends Model
         // Laba Tahun Berjalan = Laba Bersih Penjualan - Beban Operasional (Listrik, WiFi, dll.)
         $labaTahunBerjalan = $labaPenjualan - $bebanOperasional;
 
-        // 6. REFERENSI SALDO BUKU KAS SISTEM (Pemasukan - Pengeluaran sampai tanggal cut-off)
+        // 6. REFERENSI SALDO BUKU KAS SISTEM (Arus kas PT mulai 1 Okt 2026 s/d tanggal cut-off)
+        // === DIPERBARUI: Tambahkan filter TANGGAL_KAS >= $tanggalMulaiPt ===
         $rowKasSistem = $db->table('buku_kas')
             ->select('COALESCE(SUM(COALESCE(PEMASUKAN_KAS, 0)) - SUM(COALESCE(PENGELUARAN_KAS, 0)), 0) AS saldo_kas', false)
+            ->where('TANGGAL_KAS >=', $tanggalMulaiPt)
             ->where('TANGGAL_KAS <=', $tanggalCutoff)
             ->get()
             ->getRowArray();
+        // === AKHIR PERUBAHAN ===
         $referensiSaldoKas = (float) ($rowKasSistem['saldo_kas'] ?? 0);
 
-        // 7. SALDO LABA DITAHAN (Akumulasi laba dari tahun-tahun sebelum tahun berjalan)
-        // === DIPERBARUI: Menyesuaikan filter INV_STATUS dan $kategoriNonBeban ===
+        // 7. SALDO LABA DITAHAN (Akumulasi laba bersih PT dari tahun-tahun sebelumnya sejak 1 Okt 2026)
+        // === DIPERBARUI: Tambahkan filter >= $tanggalMulaiPt (untuk tahun 2026 hasilnya otomatis Rp 0) ===
         $rowLabaLalu = $db->table('inv_penjualan')
             ->select('COALESCE(SUM(COALESCE(laba_bersih, 0)), 0) AS laba_lalu', false)
+            ->where('TGL_TRX >=', $tanggalMulaiPt)
             ->where('YEAR(TGL_TRX) <', $tahunBerjalan)
             ->whereNotIn('LOWER(TRIM(COALESCE(INV_STATUS, "")))', [''])
             ->get()
@@ -135,6 +166,7 @@ class NeracaModel extends Model
 
         $rowBebanLalu = $db->table('buku_kas')
             ->select('COALESCE(SUM(COALESCE(PENGELUARAN_KAS, 0)), 0) AS beban_lalu', false)
+            ->where('TANGGAL_KAS >=', $tanggalMulaiPt)
             ->where('YEAR(TANGGAL_KAS) <', $tahunBerjalan)
             ->whereNotIn('LOWER(TRIM(COALESCE(KATEGORI_KAS, "")))', $kategoriNonBeban)
             ->get()

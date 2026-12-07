@@ -131,7 +131,7 @@
                                             </div>
                                             <div class="col-6 text-center align-self-center" style="font-size:large;">
                                                 <div class="m-l-10 ">
-                                                    <h5 class="mt-0 round-inner">Rp. <?= number_format($total_modal[0]['G_TOTAL'], 0, ',', '.') ?></h5>
+                                                    <h5 class="mt-0 round-inner" id="total-modal-value">Rp. <?= number_format($total_modal[0]['G_TOTAL'], 0, ',', '.') ?></h5>
                                                     <p class="mb-0"></p>
                                                 </div>
                                             </div>
@@ -166,7 +166,12 @@
                             <div class="col-lg-12">
                                 <div class="card m-b-30">
                                     <div class="card-body">
-
+                                        <button type="button" id="btn-update-harga" class="btn btn-info btn-sm shadow-sm">
+                                            <i class="fas fa-sync-alt mr-1" id="icon-update-harga"></i>
+                                            <span id="text-update-harga">Update masal harga</span>
+                                        </button>
+                                        <input type="hidden" id="csrf_token_harga" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>">
+                                        <br>
                                         <div class="table-responsive">
                                             <table class="table table-bordered table-striped" id="tbl-masterbarang">
                                                 <thead>

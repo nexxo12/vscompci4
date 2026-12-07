@@ -59,6 +59,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->post('neraca/viewdata_neraca', 'Neraca::viewdata_neraca');
 	$routes->post('neraca/hapus', 'Neraca::hapus');
 	$routes->get('neraca/cetak/(:num)', 'Neraca::cetak/$1');
+	$routes->post('master/updateHargaMaster', 'Master::updateHargaMaster');
 	// Tambahkan route admin lainnya di sini...
 });
 

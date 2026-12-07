@@ -6,6 +6,9 @@ use CodeIgniter\Config\BaseConfig;
 
 class Security extends BaseConfig
 {
+
+	public string $csrfProtection = 'cookie';
+	public bool   $tokenRandomize = false;
 	/**
 	 * --------------------------------------------------------------------------
 	 * CSRF Token Name
@@ -37,7 +40,7 @@ class Security extends BaseConfig
 	 *
 	 * @var string
 	 */
-	 public $cookieName = 'csrf_cookie_name';
+	public $cookieName = 'csrf_cookie_name';
 
 	/**
 	 * --------------------------------------------------------------------------
@@ -72,7 +75,7 @@ class Security extends BaseConfig
 	 *
 	 * @var boolean
 	 */
-	public $redirect = true;
+	public $redirect = (ENVIRONMENT === 'production');
 
 	/**
 	 * --------------------------------------------------------------------------
