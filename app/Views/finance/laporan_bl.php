@@ -88,6 +88,7 @@
                                     <div class="card-body py-3">
                                         <div class="text-muted">Total Pembelian Belum Lunas</div>
                                         <h5 class="mb-0 text-warning" id="total-belum-lunas">Rp 0</h5>
+                                        <button type="button" class="btn btn-sm btn-outline-warning mt-2 btn-lihat-status" data-status="belum_lunas">Lihat</button>
                                     </div>
                                 </div>
                             </div>
@@ -96,6 +97,7 @@
                                     <div class="card-body py-3">
                                         <div class="text-muted">Total Pembelian Terlambat (Overdue)</div>
                                         <h5 class="mb-0 text-danger" id="total-overdue">Rp 0</h5>
+                                        <button type="button" class="btn btn-sm btn-outline-danger mt-2 btn-lihat-status" data-status="overdue">Lihat</button>
                                     </div>
                                 </div>
                             </div>

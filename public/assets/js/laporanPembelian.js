@@ -23,6 +23,7 @@ $(document).ready(function() {
         });
    }
 
+   var paymentStatusFilter = '';
    var table = $('#tbl-laporan-pembelian').DataTable({
             autoWidth: true,
             processing: true,
@@ -36,6 +37,7 @@ $(document).ready(function() {
                     var end = $('#end_date').val();
                     d.start_date = start;
                     d.end_date = end;
+                    d.payment_status = paymentStatusFilter;
 
                 // SOLUSI MUTLAK: Jika filter terisi, paksa parameter length kirim -1 ke CI4
                     if (start !== '' && end !== '') {
@@ -163,8 +165,20 @@ $(document).ready(function() {
         e.preventDefault();
         $('#start_date').val('');
         $('#end_date').val('');
+        paymentStatusFilter = '';
+        $('.btn-lihat-status').removeClass('active');
         table.ajax.reload();
         muatRingkasanPembelian();
+    });
+
+    $('.btn-lihat-status').on('click', function() {
+        var selectedStatus = $(this).data('status');
+        paymentStatusFilter = paymentStatusFilter === selectedStatus ? '' : selectedStatus;
+        $('.btn-lihat-status').removeClass('active');
+        if (paymentStatusFilter) {
+            $(this).addClass('active');
+        }
+        table.ajax.reload();
     });
     
 });

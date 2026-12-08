@@ -98,22 +98,20 @@ class NeracaModel extends Model
         // === AKHIR PERUBAHAN ===
         $piutangUsaha = (float) ($rowPiutang['total_piutang'] ?? 0);
 
-        // 3. UTANG USAHA (dari pembelian_barang mulai 1 Okt 2026 s/d tanggal cut-off)
-        // === DIPERBARUI: Tambahkan filter TGL_BELI >= $tanggalMulaiPt ===
+        // 3. UTANG USAHA: pembelian Tempo yang belum dilunasi pada tanggal cut-off
         $rowUtang = $db->table('pembelian_barang')
             ->select('COALESCE(SUM(COALESCE(JUMLAH, 0) * COALESCE(HARGA_BELI, 0)), 0) AS total_utang', false)
             ->where('TGL_BELI >=', $tanggalMulaiPt)
             ->where('TGL_BELI <=', $tanggalCutoff)
-            ->whereNotIn('LOWER(TRIM(COALESCE(BUY_PAYMENT, "")))', ['', 'lunas']) // hanya mengambil 'belum lunas'
-            ->whereNotIn('COALESCE(BUY_TGL_TEMPO, "")', ['0000-00-00'])           // default '0000-00-00' milik status 'lunas' dikecualikan
+            ->where('LOWER(TRIM(COALESCE(BUY_PAYMENT, "")))', 'tempo')
             ->groupStart()
-            ->where('BUY_TGL_PELUNASAN IS NULL', null, false)
+            ->where('BUY_TGL_PELUNASAN', null)
+            ->orWhere('BUY_TGL_PELUNASAN', '')
             ->orWhere('BUY_TGL_PELUNASAN', '0000-00-00')
             ->orWhere('BUY_TGL_PELUNASAN >', $tanggalCutoff)
             ->groupEnd()
             ->get()
             ->getRowArray();
-        // === AKHIR PERUBAHAN ===
         $utangUsaha = (float) ($rowUtang['total_utang'] ?? 0);
 
         // 4. LABA BERSIH PENJUALAN TAHUN BERJALAN (mulai $batasAwalTahunIni s/d tanggal cut-off)

@@ -377,10 +377,31 @@ class Finance extends BaseController
 		return DataTable::of($viewdata)->filter(function ($builder) use ($request) {
 			$startDate = $request->getGet('start_date');
 			$endDate = $request->getGet('end_date');
+			$paymentStatus = $request->getGet('payment_status');
 
 			if (!empty($startDate) && !empty($endDate)) {
 				$builder->where('TGL_BELI >=', $startDate)
 					->where('TGL_BELI <=', $endDate);
+			}
+
+			if (in_array($paymentStatus, ['belum_lunas', 'overdue'], true)) {
+				$unpaidCondition = "LOWER(TRIM(COALESCE(BUY_PAYMENT, ''))) = 'tempo'";
+				$unpaidDatesCondition = "COALESCE(BUY_TGL_PELUNASAN, '0000-00-00') IN ('', '0000-00-00')";
+
+				$builder->where($unpaidCondition, null, false)
+					->where($unpaidDatesCondition, null, false);
+
+				if ($paymentStatus === 'overdue') {
+					$builder->where("BUY_TGL_TEMPO IS NOT NULL AND BUY_TGL_TEMPO NOT IN ('', '0000-00-00')", null, false)
+						->where('BUY_TGL_TEMPO <', date('Y-m-d'));
+				} else {
+					$builder->groupStart()
+						->where('BUY_TGL_TEMPO IS NULL', null, false)
+						->orWhere('BUY_TGL_TEMPO', '')
+						->orWhere('BUY_TGL_TEMPO', '0000-00-00')
+						->orWhere('BUY_TGL_TEMPO >=', date('Y-m-d'))
+						->groupEnd();
+				}
 			}
 		})->add('delete', function ($row) {
 			return '<a href="/Transaksi/deletePembelian?id=' . $row->ID_BELI . '" class="delete-buy"><button class="btn btn-danger btn-sm mdi mdi-delete" type="button" onclick="deletePembelian()"></button></a>';

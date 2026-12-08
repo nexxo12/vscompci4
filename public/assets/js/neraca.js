@@ -51,7 +51,7 @@ $(document).ready(function() {
     });
 
     // 2. Fungsi menarik data otomatis dari database berdasarkan tanggal cut-off
-    function muatDataPeriode(tanggalCutoff) {
+    function muatDataPeriode(tanggalCutoff, refreshAuto = false) {
         $.ajax({
             url: '/neraca/preview_otomatis',
             type: 'POST',
@@ -88,6 +88,17 @@ $(document).ready(function() {
                         let isLocked = (d.status_laporan === 'Terkunci');
                         $('#form_neraca input, #form_neraca textarea').prop('readonly', isLocked);
                         $('#btn_simpan_draft, #btn_kunci_neraca').prop('disabled', isLocked);
+
+                        if (refreshAuto && !isLocked) {
+                            $('#piutang_usaha').val(res.auto.piutang_usaha);
+                            $('#persediaan_barang').val(res.auto.persediaan_barang);
+                            $('#utang_usaha').val(res.auto.utang_usaha);
+                            $('#modal_disetor').val(res.auto.modal_disetor);
+                            $('#laba_ditahan').val(res.auto.laba_ditahan);
+                            $('#laba_tahun_berjalan').val(res.auto.laba_tahun_berjalan);
+                        } else if (refreshAuto && isLocked) {
+                            alert('Laporan sudah terkunci. Data otomatis tidak dapat diperbarui.');
+                        }
                     } else {
                         // Jika periode baru, isi otomatis dari hasil kalkulasi database
                         $('#id_neraca').val('');
@@ -109,7 +120,7 @@ $(document).ready(function() {
     }
 
     $('#btn_tarik_data').on('click', function() {
-        muatDataPeriode($('#tanggal_cutoff').val());
+        muatDataPeriode($('#tanggal_cutoff').val(), true);
     });
 
     // 3. Inisialisasi DataTables Riwayat Laporan Neraca (Hermawan)

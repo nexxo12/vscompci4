@@ -43,7 +43,6 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/purnajual/garansi', 'Transaksi::garansi');
 	$routes->get('/pembelian', 'Transaksi::pembelian');
 	$routes->get('/laporan/pembelian', 'Finance::laporanbl');
-	$routes->get('/laporan/pembelian/ringkasan', 'Finance::ringkasanPembelian');
 	$routes->get('/laporan/laba', 'Finance::laba');
 	$routes->get('/laporan/buku_kas', 'Finance::buku_kas');
 	$routes->get('/laporan/penjualan', 'Finance::view_invoice');
@@ -63,11 +62,10 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->post('master/updateHargaMaster', 'Master::updateHargaMaster');
 	// Tambahkan route admin lainnya di sini...
 });
-
+$routes->get('/laporan/pembelian/ringkasan', 'Finance::ringkasanPembelian');
 $routes->get('/login', 'Auth::index');
 $routes->post('Auth/login', 'Auth::proses_login');
 $routes->get('Auth/logout', 'Auth::logout');
-
 
 $routes->get('/transaksi/penjualan/print/(:segment)', 'Transaksi::printnota/$1');
 $routes->get('/transaksi/suratjalan/printsurat/(:segment)', 'Transaksi::printsurat/$1');
