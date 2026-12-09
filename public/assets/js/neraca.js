@@ -24,11 +24,14 @@ $(document).ready(function() {
         let utangUsaha     = parseFloat($('#utang_usaha').val()) || 0;
         let utangPajak     = parseFloat($('#utang_pajak').val()) || 0;
         let utangBiayaOps  = parseFloat($('#utang_biaya_operasional').val()) || 0;
+        let utangPemegangSaham = parseFloat($('#utang_pemegang_saham').val()) || 0;
         let modalDisetor   = parseFloat($('#modal_disetor').val()) || 0;
         let labaDitahan    = parseFloat($('#laba_ditahan').val()) || 0;
         let labaBerjalan   = parseFloat($('#laba_tahun_berjalan').val()) || 0;
+        let dividenInterim = parseFloat($('#dividen_interim').val()) || 0;
 
-        let totalPasiva = (utangUsaha + utangPajak + utangBiayaOps) + (modalDisetor + labaDitahan + labaBerjalan);
+        let totalPasiva = (utangUsaha + utangPajak + utangBiayaOps + utangPemegangSaham)
+            + (modalDisetor + labaDitahan + labaBerjalan - dividenInterim);
         let selisih     = Math.round(totalAset - totalPasiva);
 
         $('#subtotal_kas').text(formatRupiah(subtotalKas));
@@ -80,9 +83,11 @@ $(document).ready(function() {
                         $('#utang_usaha').val(d.utang_usaha);
                         $('#utang_pajak').val(d.utang_pajak);
                         $('#utang_biaya_operasional').val(d.utang_biaya_operasional);
+                        $('#utang_pemegang_saham').val(d.utang_pemegang_saham || 0);
                         $('#modal_disetor').val(d.modal_disetor);
                         $('#laba_ditahan').val(d.laba_ditahan);
                         $('#laba_tahun_berjalan').val(d.laba_tahun_berjalan);
+                        $('#dividen_interim').val(d.dividen_interim || 0);
                         $('#catatan').val(d.catatan);
 
                         let isLocked = (d.status_laporan === 'Terkunci');
@@ -93,9 +98,11 @@ $(document).ready(function() {
                             $('#piutang_usaha').val(res.auto.piutang_usaha);
                             $('#persediaan_barang').val(res.auto.persediaan_barang);
                             $('#utang_usaha').val(res.auto.utang_usaha);
+                            $('#utang_pemegang_saham').val(res.auto.utang_pemegang_saham);
                             $('#modal_disetor').val(res.auto.modal_disetor);
                             $('#laba_ditahan').val(res.auto.laba_ditahan);
                             $('#laba_tahun_berjalan').val(res.auto.laba_tahun_berjalan);
+                            $('#dividen_interim').val(res.auto.dividen_interim);
                         } else if (refreshAuto && isLocked) {
                             alert('Laporan sudah terkunci. Data otomatis tidak dapat diperbarui.');
                         }
@@ -104,6 +111,7 @@ $(document).ready(function() {
                         $('#id_neraca').val('');
                         $('#form_neraca input, #form_neraca textarea').prop('readonly', false);
                         $('#btn_simpan_draft, #btn_kunci_neraca').prop('disabled', false);
+                        $('#utang_pemegang_saham').val(res.auto.utang_pemegang_saham);
 
                         $('#piutang_usaha').val(res.auto.piutang_usaha);
                         $('#persediaan_barang').val(res.auto.persediaan_barang);
@@ -111,6 +119,7 @@ $(document).ready(function() {
                         $('#modal_disetor').val(res.auto.modal_disetor);
                         $('#laba_ditahan').val(res.auto.laba_ditahan);
                         $('#laba_tahun_berjalan').val(res.auto.laba_tahun_berjalan);
+                        $('#dividen_interim').val(res.auto.dividen_interim);
                     }
 
                     hitungKalkulasiNeraca();

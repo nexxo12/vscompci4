@@ -3,6 +3,109 @@ $(document).ready(function() {
     show_barang_suratjalan_service();
 });
 
+var suratJalanPengirimanItems = [];
+var invoiceSuratJalanTable = null;
+var daftarSuratJalanPengirimanTable = null;
+
+function escapeSuratJalanHtml(value) {
+    return $('<div>')
+        .text(value === null || value === undefined ? '' : value)
+        .html()
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function isInvoiceAdded(invoiceId) {
+    return suratJalanPengirimanItems.some(function(item) {
+        return item.invoice_id === String(invoiceId);
+    });
+}
+
+function updateInvoiceAddButtons() {
+    if (!invoiceSuratJalanTable) {
+        return;
+    }
+
+    invoiceSuratJalanTable.rows({ page: 'current' }).every(function() {
+        var item = this.data();
+        var button = $(this.node()).find('.btn-add-invoice-suratjalan');
+        var added = isInvoiceAdded(item.INV_PENJUALAN);
+        button.prop('disabled', added).text(added ? 'Ditambahkan' : 'Add');
+    });
+}
+
+function renderSuratJalanItems() {
+    var rows = '';
+    if (suratJalanPengirimanItems.length === 0) {
+        $('#tbl-body-item-suratjalan-pengiriman').html(
+            '<tr><td colspan="5" class="text-center text-muted">Belum ada barang ditambahkan.</td></tr>'
+        );
+        return;
+    }
+
+    suratJalanPengirimanItems.forEach(function(item, index) {
+        rows += '<tr>' +
+            '<td>' + escapeSuratJalanHtml(item.invoice_id || '-') + '</td>' +
+            '<td>' + escapeSuratJalanHtml(item.barang) + '</td>' +
+            '<td>' + escapeSuratJalanHtml(item.qty) + '</td>' +
+            '<td>' + (item.invoice_id ? 'Invoice' : 'Manual') + '</td>' +
+            '<td><button type="button" class="btn btn-danger btn-sm btn-remove-item-suratjalan" data-index="' + index + '">Hapus</button></td>' +
+            '</tr>';
+    });
+    $('#tbl-body-item-suratjalan-pengiriman').html(rows);
+}
+
+function addInvoiceItemsToSuratJalan(invoiceId, invoiceItems) {
+    invoiceId = String(invoiceId);
+    if (isInvoiceAdded(invoiceId)) {
+        return false;
+    }
+    if (!Array.isArray(invoiceItems) || invoiceItems.length === 0) {
+        Swal.fire('Tidak dapat ditambahkan', 'Barang pada transaksi ini tidak ditemukan.', 'warning');
+        return false;
+    }
+    if (invoiceItems.some(function(item) {
+        var quantity = Number(item.JUMLAH_BELI);
+        return !item.ID_PENJUALAN || !item.NAMA_BARANG || !Number.isInteger(quantity) || quantity < 1;
+    })) {
+        Swal.fire('Tidak dapat ditambahkan', 'Data barang atau jumlah pada invoice tidak valid.', 'warning');
+        return false;
+    }
+
+    invoiceItems.forEach(function(item) {
+        suratJalanPengirimanItems.push({
+            invoice_id: String(item.INV_PENJUALAN || invoiceId),
+            penjualan_id: String(item.ID_PENJUALAN),
+            barang: item.NAMA_BARANG,
+            qty: Number(item.JUMLAH_BELI) || 0
+        });
+    });
+    renderSuratJalanItems();
+    $('#wrap-item-suratjalan-pengiriman').show();
+    updateInvoiceAddButtons();
+    return true;
+}
+
+function showInvoiceSuratJalanDetail(items) {
+    var rows = '';
+
+    items.forEach(function(item) {
+        rows += '<tr>' +
+            '<td>' + escapeSuratJalanHtml(item.INV_PENJUALAN || '-') + '</td>' +
+            '<td>' + escapeSuratJalanHtml(item.NAMA_BARANG || '-') + '</td>' +
+            '<td>' + escapeSuratJalanHtml(item.JUMLAH_BELI || '-') + '</td>' +
+            '</tr>';
+    });
+
+    $('#detail-invoice-suratjalan').html(rows);
+    $('#ModalViewInvoiceSuratJalan').one('hidden.bs.modal', function() {
+        $('#ModalInvoiceSuratJalan').modal('show');
+    });
+    $('#ModalInvoiceSuratJalan').one('hidden.bs.modal', function() {
+        $('#ModalViewInvoiceSuratJalan').modal('show');
+    }).modal('hide');
+}
+
 $("#btn-suratjalan-service").click(function(event) {
         event.preventDefault();
         $("#ModalSuratJalan").modal("show");
@@ -13,8 +116,13 @@ $("#btn-suratjalan-service").click(function(event) {
             autoWidth: true,
             processing: true,
             serverSide: true,
-            ajax: '/Transaksi/view_daftar_suratjalan',
-            type: 'POST',
+            ajax: {
+                url: '/Transaksi/view_daftar_suratjalan',
+                type: 'GET',
+                data: function(data) {
+                    data.surat_type = 'Service';
+                }
+            },
             columnDefs: [
                 {
                     render: function(data, type, row) {
@@ -64,6 +172,254 @@ $("#btn-suratjalan-service").click(function(event) {
                 },
 
             ]
+        });
+});
+
+$('#btn-cari-invoice-suratjalan').on('click', function() {
+            $('#ModalInvoiceSuratJalan').modal('show');
+            if ($.fn.DataTable.isDataTable('#tbl-invoice-suratjalan')) {
+                invoiceSuratJalanTable.ajax.reload(null, false);
+                return;
+            }
+
+            invoiceSuratJalanTable = $('#tbl-invoice-suratjalan').DataTable({
+                processing: true,
+                serverSide: true,
+                pageLength: 10,
+                order: [[1, 'desc']],
+                ajax: '/Transaksi/view_invoice_suratjalan',
+                drawCallback: updateInvoiceAddButtons,
+                columns: [
+                    {
+                        data: 'INV_PENJUALAN',
+                        render: function(data, type) {
+                            return type === 'display' ? escapeSuratJalanHtml(data) : data;
+                        }
+                    },
+                    {
+                        data: 'INVOICE_DATE',
+                        searchable: false,
+                        render: function(data, type) {
+                            return type === 'display' ? escapeSuratJalanHtml(data) : data;
+                        }
+                    },
+                    {
+                        data: 'BARANG',
+                        searchable: false,
+                        render: function(data, type) {
+                            return type === 'display' ? escapeSuratJalanHtml(data) : data;
+                        }
+                    },
+                    { data: 'JUMLAH_ITEM', searchable: false },
+                    {
+                        data: null,
+                        orderable: false,
+                        searchable: false,
+                        render: function(data, type, row) {
+                            var invoiceId = escapeSuratJalanHtml(row.INV_PENJUALAN);
+                            return '<button type="button" class="btn btn-info btn-sm btn-view-invoice-suratjalan" data-invoice-id="' + invoiceId + '">View</button> ' +
+                                '<button type="button" class="btn btn-primary btn-sm btn-add-invoice-suratjalan" data-invoice-id="' + invoiceId + '">Add</button>';
+                        }
+                    }
+                ]
+            });
+});
+
+$('#tbl-invoice-suratjalan').on('click', '.btn-view-invoice-suratjalan', function() {
+    var invoiceId = $(this).attr('data-invoice-id');
+    $.ajax({
+        url: '/Transaksi/detail_invoice_suratjalan',
+        type: 'GET',
+        data: { invoice: invoiceId },
+        dataType: 'json',
+        success: function(items) {
+            showInvoiceSuratJalanDetail(items);
+        },
+        error: function(xhr) {
+            var message = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'Detail invoice gagal dimuat.';
+            Swal.fire('Gagal', message, 'error');
+        }
+    });
+});
+
+$('#tbl-invoice-suratjalan').on('click', '.btn-add-invoice-suratjalan', function() {
+    var invoiceId = $(this).attr('data-invoice-id');
+    if (isInvoiceAdded(invoiceId)) {
+        return;
+    }
+
+    var button = $(this);
+    button.prop('disabled', true).text('Memuat...');
+    $.ajax({
+        url: '/Transaksi/detail_invoice_suratjalan',
+        type: 'GET',
+        data: { invoice: invoiceId },
+        dataType: 'json',
+        success: function(items) {
+            if (addInvoiceItemsToSuratJalan(invoiceId, items)) {
+                button.text('Ditambahkan');
+            } else {
+                button.prop('disabled', false).text('Add');
+            }
+        },
+        error: function(xhr) {
+            var message = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'Barang invoice gagal dimuat.';
+            Swal.fire('Gagal', message, 'error');
+            button.prop('disabled', false).text('Add');
+        }
+    });
+});
+
+$('#btn-add-manual-suratjalan').on('click', function() {
+            var barang = $.trim($('#manual-suratjalan-barang').val());
+            var qty = parseInt($('#manual-suratjalan-qty').val(), 10);
+            if (!barang || !Number.isInteger(qty) || qty < 1) {
+                Swal.fire('Data belum lengkap', 'Masukkan nama barang dan jumlah yang valid.', 'warning');
+                return;
+            }
+
+            suratJalanPengirimanItems.push({
+                invoice_id: '',
+                penjualan_id: '',
+                barang: barang,
+                qty: qty
+            });
+            $('#manual-suratjalan-barang').val('');
+            $('#manual-suratjalan-qty').val('1');
+            renderSuratJalanItems();
+            $('#wrap-item-suratjalan-pengiriman').show();
+});
+
+$('#tbl-item-suratjalan-pengiriman').on('click', '.btn-remove-item-suratjalan', function() {
+    var index = Number($(this).attr('data-index'));
+    var item = suratJalanPengirimanItems[index];
+    if (item && item.invoice_id) {
+        suratJalanPengirimanItems = suratJalanPengirimanItems.filter(function(currentItem) {
+            return currentItem.invoice_id !== item.invoice_id;
+        });
+    } else {
+        suratJalanPengirimanItems.splice(index, 1);
+    }
+    renderSuratJalanItems();
+    updateInvoiceAddButtons();
+});
+
+$('#btn-submit-suratjalan-pengiriman').on('click', function() {
+            var button = $(this);
+            $('#wrap-item-suratjalan-pengiriman').show();
+            if (suratJalanPengirimanItems.length === 0) {
+                Swal.fire('Barang belum ditambahkan', 'Pilih transaksi atau tambahkan barang manual terlebih dahulu.', 'warning');
+                return;
+            }
+
+            var payload = {
+                no_suratpengiriman: $('#no_suratpengiriman').val(),
+                tanggal: $('#tanggal2').val(),
+                kepada: $.trim($('#suratkirim_kepada').val()),
+                alamat: $.trim($('#alamat').val()),
+                keterangan: $.trim($('#pengiriman-keterangan').val()),
+                coly: $('#pengiriman-coly').val(),
+                items: suratJalanPengirimanItems
+            };
+            var originalText = button.text();
+            button.prop('disabled', true).html('<i class="fa fa-spinner fa-spin mr-1"></i> Menyimpan...');
+
+            $.ajax({
+                type: 'POST',
+                url: '/Transaksi/saveSuratJalanPengiriman',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                dataType: 'json',
+                success: function(response) {
+                    if (response.status !== 'success') {
+                        Swal.fire('Gagal', response.message || 'Surat jalan gagal disimpan.', 'error');
+                        return;
+                    }
+
+                    $('#hasil-no-suratjalan-pengiriman').text(response.no_surat);
+                    $('#btn-print-suratjalan-pengiriman').attr(
+                        'href',
+                        '/transaksi/suratjalan/printpengiriman/' + encodeURIComponent(response.no_surat)
+                    );
+                    $('#hasil-simpan-suratjalan-pengiriman').show();
+                    button.text('Tersimpan');
+                    if (daftarSuratJalanPengirimanTable) {
+                        daftarSuratJalanPengirimanTable.ajax.reload(null, false);
+                    }
+                    Swal.fire('Berhasil', response.message, 'success');
+                },
+                error: function(xhr) {
+                    var message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : 'Surat jalan gagal disimpan.';
+                    Swal.fire('Gagal', message, 'error');
+                    button.prop('disabled', false).text(originalText);
+                }
+            });
+});
+
+$('#btn-print-suratjalan-pengiriman').on('click', function(event) {
+    event.preventDefault();
+    var printUrl = $(this).attr('href');
+    if (!printUrl || printUrl === '#') {
+        return;
+    }
+
+    if (!window.open(printUrl, '_blank')) {
+        Swal.fire('Print tidak terbuka', 'Izinkan pop-up untuk membuka halaman print, lalu coba lagi.', 'warning');
+        return;
+    }
+
+    $('#form-pengiriman')[0].reset();
+    var today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    $('#tanggal2').val(today.toISOString().slice(0, 10));
+
+    suratJalanPengirimanItems = [];
+    renderSuratJalanItems();
+    $('#wrap-item-suratjalan-pengiriman').hide();
+    updateInvoiceAddButtons();
+    $('#hasil-no-suratjalan-pengiriman').empty();
+    $('#hasil-simpan-suratjalan-pengiriman').hide();
+    $('#btn-print-suratjalan-pengiriman').attr('href', '#');
+    $('#btn-submit-suratjalan-pengiriman').prop('disabled', false).text('Submit');
+    generateNoSuratJalanPengiriman();
+});
+
+$('#btn-suratjalan-pengiriman').on('click', function(event) {
+            event.preventDefault();
+            $('#ModalDaftarSuratJalanPengiriman').modal('show');
+            if ($.fn.DataTable.isDataTable('#tbl-daftar-suratjalan-pengiriman')) {
+                daftarSuratJalanPengirimanTable.ajax.reload();
+                return;
+            }
+
+            daftarSuratJalanPengirimanTable = $('#tbl-daftar-suratjalan-pengiriman').DataTable({
+                processing: true,
+                serverSide: true,
+                pageLength: 10,
+                order: [[1, 'desc']],
+                ajax: {
+                    url: '/Transaksi/view_daftar_suratjalan',
+                    type: 'GET',
+                    data: function(data) {
+                        data.surat_type = 'kirim';
+                    }
+                },
+                columns: [
+                    { data: 'SURAT_NOMOR', render: function(data, type) { return type === 'display' ? escapeSuratJalanHtml(data) : data; } },
+                        { data: 'SHIPMENT_DATE', searchable: false, render: function(data, type) { return type === 'display' ? escapeSuratJalanHtml(data) : data; } },
+                        { data: 'SHIPMENT_RECIPIENT', searchable: false, render: function(data, type) { return type === 'display' ? escapeSuratJalanHtml(data) : data; } },
+                        { data: 'SHIPMENT_INVOICES', searchable: false, defaultContent: '-', render: function(data, type) { return type === 'display' ? escapeSuratJalanHtml(data || '-') : data; } },
+                        { data: 'SHIPMENT_ITEMS', searchable: false, render: function(data, type) { return type === 'display' ? escapeSuratJalanHtml(data) : data; } },
+                        { data: 'SHIPMENT_QTY', searchable: false },
+                        { data: 'SHIPMENT_COLY', searchable: false },
+                    { data: 'print', orderable: false, searchable: false }
+                ]
         });
 });
 
@@ -173,6 +529,10 @@ function generateNoSuratJalanService() {
         }
     });
 
+    generateNoSuratJalanPengiriman();
+}
+
+function generateNoSuratJalanPengiriman() {
     $.ajax({
         url: '/Transaksi/NoSuratJalanPengiriman',
         type: 'GET',

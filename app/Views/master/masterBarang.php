@@ -166,12 +166,6 @@
                             <div class="col-lg-12">
                                 <div class="card m-b-30">
                                     <div class="card-body">
-                                        <button type="button" id="btn-update-harga" class="btn btn-info btn-sm shadow-sm">
-                                            <i class="fas fa-sync-alt mr-1" id="icon-update-harga"></i>
-                                            <span id="text-update-harga">Update masal harga</span>
-                                        </button>
-                                        <input type="hidden" id="csrf_token_harga" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>">
-                                        <br>
                                         <div class="table-responsive">
                                             <table class="table table-bordered table-striped" id="tbl-masterbarang">
                                                 <thead>

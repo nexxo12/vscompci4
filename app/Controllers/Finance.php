@@ -293,12 +293,23 @@ class Finance extends BaseController
 
 	public function viewdata_buku_kas()
 	{
+		$request = \Config\Services::request();
 		$builder = $this->bukukas->builder();
 
-		// SOLUSI: Tambahkan '' AS SALDO agar properti SALDO terdaftar resmi di objek baris data library
 		$builder->select("ID_KAS, TANGGAL_KAS, RINCIAN_KAS, KATEGORI_KAS, PEMASUKAN_KAS, PENGELUARAN_KAS, '' AS SALDO");
 
-		$dataTable = DataTable::of($builder)
+		return DataTable::of($builder)
+			->filter(function ($builder) use ($request) {
+				$startDate = $request->getPost('start_date');
+				$endDate = $request->getPost('end_date');
+
+				if (!empty($startDate)) {
+					$builder->where('TANGGAL_KAS >=', $startDate);
+				}
+				if (!empty($endDate)) {
+					$builder->where('TANGGAL_KAS <=', $endDate);
+				}
+			})
 			->addNumbering('no')
 			->edit('SALDO', function ($row) {
 				// Hitung nilai saldo berjalan dinamis per baris data
@@ -306,17 +317,9 @@ class Finance extends BaseController
 				$query = $db->query("SELECT SUM(b.PEMASUKAN_KAS - b.PENGELUARAN_KAS) AS total FROM buku_kas b WHERE b.ID_KAS <= ?", [$row->ID_KAS]);
 				$result = $query->getRow();
 
-				$nilai = $result->total ?? 0;
-				return number_format($nilai, 0, ',', '.');
+				return (float) ($result->total ?? 0);
 			})
-			->format('PEMASUKAN_KAS', function ($value) {
-				return number_format($value, 0, ',', '.');
-			})
-			->format('PENGELUARAN_KAS', function ($value) {
-				return number_format($value, 0, ',', '.');
-			});
-
-		return $dataTable->toJson(true);
+			->toJson(true);
 	}
 
 	// public function viewdata_buku_kas()

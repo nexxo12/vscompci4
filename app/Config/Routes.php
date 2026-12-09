@@ -59,7 +59,6 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->post('neraca/viewdata_neraca', 'Neraca::viewdata_neraca');
 	$routes->post('neraca/hapus', 'Neraca::hapus');
 	$routes->get('neraca/cetak/(:num)', 'Neraca::cetak/$1');
-	$routes->post('master/updateHargaMaster', 'Master::updateHargaMaster');
 	// Tambahkan route admin lainnya di sini...
 });
 $routes->get('/laporan/pembelian/ringkasan', 'Finance::ringkasanPembelian');
@@ -69,9 +68,14 @@ $routes->get('Auth/logout', 'Auth::logout');
 
 $routes->get('/transaksi/penjualan/print/(:segment)', 'Transaksi::printnota/$1');
 $routes->get('/transaksi/suratjalan/printsurat/(:segment)', 'Transaksi::printsurat/$1');
+$routes->get('/transaksi/suratjalan/printpengiriman/(:segment)', 'Transaksi::printSuratPengiriman/$1');
 $routes->get('/transaksi/return_service/print/(:segment)', 'Transaksi::printreturn/$1');
 $routes->get('/purnajual/return_service', 'Transaksi::serviceReturn');
 $routes->get('/transaksi/suratjalan', 'Transaksi::suratJalan');
+$routes->get('/Transaksi/view_invoice_suratjalan', 'Transaksi::view_invoice_suratjalan');
+$routes->get('/Transaksi/detail_invoice_suratjalan', 'Transaksi::detail_invoice_suratjalan');
+$routes->post('/Transaksi/saveSuratJalanPengiriman', 'Transaksi::saveSuratJalanPengiriman');
+$routes->get('/Transaksi/view_daftar_suratjalan', 'Transaksi::view_daftar_suratjalan');
 
 $routes->get('/master_barang', 'Master::barang');
 

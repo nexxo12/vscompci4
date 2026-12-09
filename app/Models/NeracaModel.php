@@ -25,9 +25,11 @@ class NeracaModel extends Model
         'utang_usaha',
         'utang_pajak',
         'utang_biaya_operasional',
+        'utang_pemegang_saham',
         'modal_disetor',
         'laba_ditahan',
         'laba_tahun_berjalan',
+        'dividen_interim',
         'total_aset',
         'total_liabilitas_ekuitas',
         'catatan',
@@ -52,11 +54,13 @@ class NeracaModel extends Model
                 'persediaan_barang'   => 0,
                 'piutang_usaha'       => 0,
                 'utang_usaha'         => 0,
+                'utang_pemegang_saham' => 0,
                 'laba_penjualan'      => 0,
                 'beban_operasional'   => 0,
                 'laba_tahun_berjalan' => 0,
                 'laba_ditahan'        => 0,
                 'modal_disetor'       => 0,
+                'dividen_interim'     => 0,
                 'referensi_saldo_kas' => 0,
             ];
         }
@@ -74,6 +78,7 @@ class NeracaModel extends Model
             'Persediaan Barang Dagang',
             'Pendapatan Usaha',
             'Aktiva Tetap (ASET)',
+            'Pengembalian Dana (Refund)',
         ];
 
         // 1. PERSEDIAAN BARANG DAGANG (Master Barang: STOK * HARGA_BELI_MASTER, khusus STOK > 0)
@@ -141,7 +146,32 @@ class NeracaModel extends Model
         // Laba Tahun Berjalan = Laba Bersih Penjualan - Beban Operasional (Listrik, WiFi, dll.)
         $labaTahunBerjalan = $labaPenjualan - $bebanOperasional;
 
-        // 6. REFERENSI SALDO BUKU KAS SISTEM (Arus kas PT mulai 1 Okt 2026 s/d tanggal cut-off)
+        // 6. DIVIDEN INTERIM: pembayaran dikurangi refund sejak operasional hingga cut-off
+        $rowDividen = $db->table('buku_kas')
+            ->select('COALESCE(SUM(COALESCE(PENGELUARAN_KAS, 0)) - SUM(COALESCE(PEMASUKAN_KAS, 0)), 0) AS dividen_interim', false)
+            ->where('TANGGAL_KAS >=', $tanggalMulaiPt)
+            ->where('TANGGAL_KAS <=', $tanggalCutoff)
+            ->where('LOWER(TRIM(COALESCE(KATEGORI_KAS, "")))', 'aktivitas pendanaan')
+            ->like('RINCIAN_KAS', 'dividen', 'both')
+            ->get()
+            ->getRowArray();
+        $dividenInterim = (float) ($rowDividen['dividen_interim'] ?? 0);
+
+        // 7. UTANG PEMEGANG SAHAM: dana pribadi masuk dikurangi pengembaliannya
+        $rowUtangPemegangSaham = $db->table('buku_kas')
+            ->select('COALESCE(SUM(COALESCE(PEMASUKAN_KAS, 0)) - SUM(COALESCE(PENGELUARAN_KAS, 0)), 0) AS utang_pemegang_saham', false)
+            ->where('TANGGAL_KAS >=', $tanggalMulaiPt)
+            ->where('TANGGAL_KAS <=', $tanggalCutoff)
+            ->where('LOWER(TRIM(COALESCE(KATEGORI_KAS, "")))', 'aktivitas pendanaan')
+            ->notLike('RINCIAN_KAS', 'modal', 'both')
+            ->notLike('RINCIAN_KAS', 'dividen', 'both')
+            ->notLike('RINCIAN_KAS', 'stok', 'both')
+            ->get()
+            ->getRowArray();
+        $utangPemegangSaham = (float) ($rowUtangPemegangSaham['utang_pemegang_saham'] ?? 0);
+
+        //================================================================================================================
+        // 8. REFERENSI SALDO BUKU KAS SISTEM (Arus kas PT mulai 1 Okt 2026 s/d tanggal cut-off)
         // === DIPERBARUI: Tambahkan filter TANGGAL_KAS >= $tanggalMulaiPt ===
         $rowKasSistem = $db->table('buku_kas')
             ->select('COALESCE(SUM(COALESCE(PEMASUKAN_KAS, 0)) - SUM(COALESCE(PENGELUARAN_KAS, 0)), 0) AS saldo_kas', false)
@@ -152,7 +182,7 @@ class NeracaModel extends Model
         // === AKHIR PERUBAHAN ===
         $referensiSaldoKas = (float) ($rowKasSistem['saldo_kas'] ?? 0);
 
-        // 7. SALDO LABA DITAHAN (analogi tabungan laba bersih PT sebelum tahun berjalan, mulai 1 Okt 2026 s/d 31 Des 2026)
+        // 9. SALDO LABA DITAHAN (analogi tabungan laba bersih PT sebelum tahun berjalan, mulai 1 Okt 2026 s/d 31 Des 2026)
         // === DIPERBARUI: Tambahkan filter >= $tanggalMulaiPt (untuk tahun 2026 hasilnya otomatis Rp 0) ===
         $rowLabaLalu = $db->table('inv_penjualan')
             ->select('COALESCE(SUM(COALESCE(laba_bersih, 0)), 0) AS laba_lalu', false)
@@ -186,6 +216,8 @@ class NeracaModel extends Model
             'laba_tahun_berjalan' => $labaTahunBerjalan,
             'laba_ditahan'        => $labaDitahan,
             'modal_disetor'       => $modalDisetor,
+            'utang_pemegang_saham' => $utangPemegangSaham,
+            'dividen_interim'     => $dividenInterim,
             'referensi_saldo_kas' => $referensiSaldoKas,
         ];
     }

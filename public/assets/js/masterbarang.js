@@ -1,54 +1,7 @@
 $(document).ready(function() {
     refreshid_masterbarang();
     viewdata_masterbarang();
-    $('#btn-update-harga').on('click', updateHargaMaster);
 });
-
-function updateHargaMaster() {
-    var $button = $('#btn-update-harga');
-    var $icon = $('#icon-update-harga');
-    var $text = $('#text-update-harga');
-
-    $.ajax({
-        type: 'POST',
-        url: '/master/updateHargaMaster',
-        data: $('#csrf_token_harga').serialize(),
-        dataType: 'JSON',
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        beforeSend: function() {
-            $button.prop('disabled', true);
-            $icon.addClass('fa-spin');
-            $text.text('Memperbarui...');
-        },
-        success: function(response) {
-            if (response.status !== 'success') {
-                Swal.fire('Gagal', response.message || 'Harga beli gagal diperbarui.', 'error');
-                return;
-            }
-
-            $('#tbl-masterbarang').DataTable().ajax.reload(null, false);
-            $('#total-modal-value').text('Rp. ' + Number(response.total_modal).toLocaleString('id-ID'));
-            Swal.fire(
-                'Berhasil',
-                'Sinkronisasi selesai. ' + response.affected_rows + ' barang diperbarui.',
-                'success'
-            );
-        },
-        error: function(xhr) {
-            var message = xhr.responseJSON && xhr.responseJSON.message
-                ? xhr.responseJSON.message
-                : 'Terjadi kesalahan saat memperbarui harga beli master.';
-            Swal.fire('Gagal', message, 'error');
-        },
-        complete: function() {
-            $button.prop('disabled', false);
-            $icon.removeClass('fa-spin');
-            $text.text('Update masal harga');
-        }
-    });
-}
 
 function viewdata_masterbarang() {
 $('#tbl-masterbarang').DataTable({
@@ -172,8 +125,8 @@ function edit_barang() {
                     $('#nama-barang-edit').val(result[i].NAMA_BARANG);
                     $('#kategori-barang-edit').val(result[i].ID_KATEGORI).change();
                     $('#stok-barang-edit').val(result[i].STOK);
-                    $('#harga-beli-terbaru-edit').val(result[i].HARGA_BELI);
-                    $('#harga-jual-rekomendasi-edit').val(Math.round(result[i].HARGA_BELI * 1.2));
+                    $('#harga-beli-terbaru-edit').val(result[i].HARGA_BELI_MASTER);
+                    $('#harga-jual-rekomendasi-edit').val(Math.round(result[i].HARGA_BELI_MASTER * 1.2));
 
                 }
             },

@@ -81,6 +81,108 @@ $("#btn-save-buku-kas").click(function(e){
 })
 
 $(document).ready(function() {
+   function renderAmount(data, type) {
+        var amount = Number(data);
+        if (isNaN(amount)) {
+            amount = 0;
+        }
+        return type === 'display' ? amount.toLocaleString('id-ID') : amount;
+   }
+
+   function exportWithLoading(type, label, event, dataTable, button, config) {
+        var exportCount = dataTable.rows({ search: 'applied' }).count();
+        var action = $.fn.dataTable.ext.buttons[type].action;
+        var buttonApi = this;
+
+        if (exportCount <= 100) {
+            return action.call(buttonApi, event, dataTable, button, config);
+        }
+
+        var $button = $(button);
+        var originalText = $button.html();
+        var restored = false;
+        var fallbackTimer;
+        var restoreButton = function() {
+            if (restored) {
+                return;
+            }
+            restored = true;
+            clearTimeout(fallbackTimer);
+            $button.html(originalText)
+                .removeClass('disabled')
+                .removeAttr('aria-busy aria-disabled')
+                .prop('disabled', false);
+        };
+
+        $button.html('<i class="fa fa-spinner fa-spin mr-1" aria-hidden="true"></i>' + label)
+            .addClass('disabled')
+            .attr({ 'aria-busy': 'true', 'aria-disabled': 'true' })
+            .prop('disabled', true);
+        fallbackTimer = setTimeout(restoreButton, 120000);
+
+        setTimeout(function() {
+            try {
+                if (type === 'excelHtml5' && window.JSZip && window.JSZip.prototype.generateAsync) {
+                    var originalGenerateAsync = window.JSZip.prototype.generateAsync;
+                    window.JSZip.prototype.generateAsync = function() {
+                        var generation = originalGenerateAsync.apply(this, arguments);
+                        if (generation && typeof generation.then === 'function') {
+                            generation.then(restoreButton, restoreButton);
+                        } else {
+                            restoreButton();
+                        }
+                        return generation;
+                    };
+                    try {
+                        action.call(buttonApi, event, dataTable, button, config);
+                    } finally {
+                        window.JSZip.prototype.generateAsync = originalGenerateAsync;
+                    }
+                } else if (type === 'pdfHtml5' && window.pdfMake) {
+                    var originalCreatePdf = window.pdfMake.createPdf;
+                    window.pdfMake.createPdf = function() {
+                        var pdf = originalCreatePdf.apply(this, arguments);
+                        var originalGetBuffer = pdf.getBuffer;
+                        if (typeof originalGetBuffer === 'function') {
+                            pdf.getBuffer = function(callback) {
+                                return originalGetBuffer.call(this, function(buffer) {
+                                    try {
+                                        callback(buffer);
+                                    } finally {
+                                        restoreButton();
+                                    }
+                                });
+                            };
+                        }
+                        var originalOpen = pdf.open;
+                        if (typeof originalOpen === 'function') {
+                            pdf.open = function() {
+                                try {
+                                    return originalOpen.apply(this, arguments);
+                                } finally {
+                                    restoreButton();
+                                }
+                            };
+                        }
+                        return pdf;
+                    };
+                    try {
+                        action.call(buttonApi, event, dataTable, button, config);
+                    } finally {
+                        window.pdfMake.createPdf = originalCreatePdf;
+                    }
+                } else {
+                    action.call(buttonApi, event, dataTable, button, config);
+                    setTimeout(restoreButton, 1500);
+                }
+            } catch (error) {
+                restoreButton();
+                throw error;
+            }
+        }, 50);
+   }
+   window.runDataTableExportWithLoading = exportWithLoading;
+
    var table=  $('#datatable-buku-kas').DataTable({
         processing: true,
         serverSide: true,
@@ -93,17 +195,74 @@ $(document).ready(function() {
                 extend: 'excelHtml5',
                 text: '<span class="mdi mdi-file-excel-box"></span> Export',
                 className: 'btn btn-success btn-sm mr-2',
+                action: function(event, dataTable, button, config) {
+                    window.runDataTableExportWithLoading.call(this, 'excelHtml5', 'Mengekspor Excel...', event, dataTable, button, config);
+                },
+                exportOptions: {
+                    columns: ':visible',
+                    orthogonal: 'export'
+                },
+                customize: function(xlsx) {
+                    var styles = xlsx.xl['styles.xml'];
+                    var sheet = xlsx.xl.worksheets['sheet1.xml'];
+                    var numFmts = $('numFmts', styles);
+                    var currencyFormat = '<numFmt numFmtId="164" formatCode="&quot;Rp&quot; #,##0;[Red](&quot;Rp&quot; #,##0)"/>';
+
+                    if (numFmts.length) {
+                        numFmts.attr('count', Number(numFmts.attr('count')) + 1).append(currencyFormat);
+                    } else {
+                        $('styleSheet', styles).prepend('<numFmts count="1">' + currencyFormat + '</numFmts>');
+                    }
+
+                    var cellXfs = $('cellXfs', styles);
+                    var currencyStyle = Number(cellXfs.attr('count'));
+                    cellXfs.append('<xf numFmtId="164" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/>');
+                    cellXfs.attr('count', currencyStyle + 1);
+
+                    ['E', 'F', 'G'].forEach(function(column) {
+                        $('c[r^="' + column + '"]', sheet).not('[r="' + column + '1"]').attr('s', currencyStyle);
+                    });
+                }
             },
             {
                 extend: 'pdfHtml5',
                 text: '<span class="mdi mdi-file-pdf-box"></span> Export',
                 className: 'btn btn-danger btn-sm',
+                action: function(event, dataTable, button, config) {
+                    window.runDataTableExportWithLoading.call(this, 'pdfHtml5', 'Mengekspor PDF...', event, dataTable, button, config);
+                },
+                exportOptions: {
+                    columns: ':visible',
+                    orthogonal: 'display'
+                },
+                customize: function(doc) {
+                    doc.pageSize = 'A4';
+                    doc.pageOrientation = 'landscape';
+                    doc.pageMargins = [25, 25, 25, 25];
+                    doc.defaultStyle.fontSize = 8;
+                    doc.styles.tableHeader.fontSize = 9;
+
+                    var tableContent = null;
+                    for (var i = 0; i < doc.content.length; i++) {
+                        if (doc.content[i].table) {
+                            tableContent = doc.content[i];
+                            break;
+                        }
+                    }
+                    if (tableContent) {
+                        tableContent.table.widths = [28, 70, 260, 120, 100, 100, 100];
+                    }
+                }
             }
         ],
 
         ajax: {
             url: '/Finance/viewdata_buku_kas',
-            type: 'POST', // Pastikan method POST/GET sesuai controller Anda
+            type: 'POST',
+            data: function(d) {
+                d.start_date = $('#filter-start-date').val();
+                d.end_date = $('#filter-end-date').val();
+            }
         },
         order: [[1, 'asc']],
         columns: [
@@ -124,17 +283,41 @@ $(document).ready(function() {
                 data: 'KATEGORI_KAS'
             },
             {
-                data: 'PEMASUKAN_KAS'
+                data: 'PEMASUKAN_KAS',
+                render: renderAmount
             },
             {
-                data: 'PENGELUARAN_KAS'
+                data: 'PENGELUARAN_KAS',
+                render: renderAmount
             },
             {
                 data: 'SALDO',
                 orderable: false,
-                searchable: false
+                searchable: false,
+                render: renderAmount
             }
         ]
+    });
+
+    function reloadForActiveFilters() {
+        var hasDateFilter = $('#filter-start-date').val() !== '' || $('#filter-end-date').val() !== '';
+        var hasSearch = table.search() !== '';
+        var pageLength = hasDateFilter || hasSearch ? -1 : 10;
+
+        if (table.page.len() !== pageLength) {
+            table.page.len(pageLength).draw();
+        } else {
+            table.ajax.reload(null, true);
+        }
+    }
+
+    $('#btn-filter-buku-kas').on('click', function() {
+        reloadForActiveFilters();
+    });
+
+    $('#btn-reset-filter-buku-kas').on('click', function() {
+        $('#filter-start-date, #filter-end-date').val('');
+        reloadForActiveFilters();
     });
 
 // table.on('draw.dt', function () {
@@ -146,17 +329,11 @@ $(document).ready(function() {
     
 table.on('search.dt', function() {
         var query = table.search(); // Mengambil teks yang sedang dicari
+        var hasDateFilter = $('#filter-start-date').val() !== '' || $('#filter-end-date').val() !== '';
+        var pageLength = query !== '' || hasDateFilter ? -1 : 10;
         
-        if (query === "") {
-            // Jika kolom pencarian kosong, kembalikan ke pagination standar (20 data)
-            if (table.page.len() !== 10) {
-                table.page.len(10).draw(false);
-            }
-        } else {
-            // Jika ada teks pencarian, ubah limit internal DataTable menjadi -1 (Tampilkan Semua)
-            if (table.page.len() !== -1) {
-                table.page.len(-1).draw(false);
-            }
+        if (table.page.len() !== pageLength) {
+            table.page.len(pageLength).draw(false);
         }
     });
 

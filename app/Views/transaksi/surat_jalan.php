@@ -156,7 +156,6 @@
                                         <div class="d-flex align-items-center justify-content-between mb-3">
                                             <h4 class="mt-0 header-title mb-0">Buat Surat Jalan Pengiriman</h4>
                                             <button type="button" class="btn btn-outline-primary btn-sm" id="btn-suratjalan-pengiriman">Daftar Surat Jalan</button>
-                                            <!-- <a href="" class="btn btn-outline-primary btn-sm">Daftar Surat Jalan</a> -->
                                         </div>
                                         <form action="" method="POST" id="form-pengiriman">
                                             <!-- Input 1 -->
@@ -197,26 +196,55 @@
                                             <div class="form-group row" id="input-barang">
                                                 <label for="namabarang" class="col-sm-2 col-form-label">Barang:</label>
                                                 <div class="col-sm-10">
-                                                    <input class="form-control" type="text" name="barang_kirim" id="barang_kirim" placeholder="Masukan nama barang..." value="">
+                                                    <div class="input-group mb-2">
+                                                        <input class="form-control" type="text" id="manual-suratjalan-barang" placeholder="Nama barang manual...">
+                                                        <input class="form-control" type="number" id="manual-suratjalan-qty" min="1" value="1" style="max-width: 90px;" aria-label="Jumlah barang manual">
+                                                        <div class="input-group-append">
+                                                            <button type="button" class="btn btn-outline-primary" id="btn-add-manual-suratjalan">Tambah Barang</button>
+                                                        </div>
+                                                    </div>
+                                                    <button type="button" class="btn btn-info btn-sm" id="btn-cari-invoice-suratjalan">
+                                                        <i class="mdi mdi-magnify"></i> Cari Transaksi
+                                                    </button>
                                                 </div>
                                             </div>
                                             <div class="form-group row" id="input-serial-number">
-                                                <label for="serial_number" class="col-sm-2 col-form-label">Keterangan:</label>
+                                                <label for="pengiriman-keterangan" class="col-sm-2 col-form-label">Keterangan:</label>
                                                 <div class="col-sm-10">
-                                                    <input class="form-control" type="text" name="serial_number" id="serial_number" placeholder="Masukan serial number..." value="">
+                                                    <input class="form-control" type="text" name="keterangan" id="pengiriman-keterangan" placeholder="Masukan keterangan..." value="">
                                                 </div>
                                             </div>
 
                                             <div class="form-group row" id="input-kerusakan">
-                                                <label for="kerusakan" class="col-sm-2 col-form-label">Total Coly:</label>
+                                                <label for="pengiriman-coly" class="col-sm-2 col-form-label">Total Coly:</label>
                                                 <div class="col-sm-10">
-                                                    <input class="form-control" type="text" name="kerusakan" id="kerusakan" placeholder="Masukan kerusakan..." value="">
+                                                    <input class="form-control" type="number" name="coly" id="pengiriman-coly" min="1" value="1">
                                                 </div>
                                             </div>
 
                                             <!-- Submit Button -->
                                             <div class="text-center mt-3">
-                                                <button type="button" class="btn btn-primary waves-effect waves-light" id="btn-suratjalan_service" onclick="">Submit</button>
+                                                <button type="button" class="btn btn-primary waves-effect waves-light" id="btn-submit-suratjalan-pengiriman">Submit</button>
+                                            </div>
+                                            <div class="table-responsive mt-3" id="wrap-item-suratjalan-pengiriman" style="display:none;">
+                                                <table class="table table-bordered table-sm mb-0" id="tbl-item-suratjalan-pengiriman">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>No. Invoice</th>
+                                                            <th>Barang</th>
+                                                            <th>Qty</th>
+                                                            <th>Sumber</th>
+                                                            <th>Aksi</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="tbl-body-item-suratjalan-pengiriman">
+                                                        <tr><td colspan="5" class="text-center text-muted">Belum ada barang ditambahkan.</td></tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div id="hasil-simpan-suratjalan-pengiriman" class="alert alert-success mt-3" style="display:none;">
+                                                Surat jalan tersimpan: <strong id="hasil-no-suratjalan-pengiriman"></strong>
+                                                <a href="#" target="_blank" class="btn btn-sm btn-success ml-2" id="btn-print-suratjalan-pengiriman">Print</a>
                                             </div>
                                         </form>
 
@@ -263,44 +291,6 @@
                                 </div>
                             </div> <!-- end col -->
 
-                            <div class="col-lg-6" id="preview-sj-pengiriman" style="display: none;">
-                                <div class="card m-b-30">
-                                    <div class="card-body">
-
-                                        <h4 class="mt-0 header-title">Preview</h4>
-                                        <div class="table-responsive">
-                                            <table class="table table-bordered table-sm mb-0">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Item</th>
-                                                        <th>Detail</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    <tr>
-                                                        <td>No. Surat</td>
-                                                        <td>-</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td>Tanggal</td>
-                                                        <td>-</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td>Customer</td>
-                                                        <td>-</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td>Total Coly</td>
-                                                        <td>-</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
-                                        </div>
-
-                                    </div>
-                                </div>
-                            </div> <!-- end col -->
-
                         </div> <!-- end row -->
 
                     </div><!-- container -->
@@ -318,6 +308,95 @@
 
     </div>
     <!-- END wrapper -->
+
+    <div class="modal fade" id="ModalInvoiceSuratJalan" tabindex="-1" role="dialog" aria-labelledby="modalInvoiceSuratJalanTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalInvoiceSuratJalanTitle">Cari Transaksi Penjualan</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm" id="tbl-invoice-suratjalan" width="100%">
+                            <thead>
+                                <tr>
+                                    <th>No. Invoice</th>
+                                    <th>Tanggal</th>
+                                    <th>Daftar Barang</th>
+                                    <th>Jumlah Item</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="ModalViewInvoiceSuratJalan" tabindex="-1" role="dialog" aria-labelledby="modalViewInvoiceSuratJalanTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalViewInvoiceSuratJalanTitle">Detail Transaksi</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th>No. Invoice</th>
+                                    <th>Nama Barang</th>
+                                    <th>Qty</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detail-invoice-suratjalan"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="ModalDaftarSuratJalanPengiriman" tabindex="-1" role="dialog" aria-labelledby="modalDaftarSuratJalanPengirimanTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalDaftarSuratJalanPengirimanTitle">Daftar Surat Jalan Pengiriman</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm mb-0" id="tbl-daftar-suratjalan-pengiriman" width="100%">
+                            <thead>
+                                <tr>
+                                    <th>No. Surat</th>
+                                    <th>Tanggal</th>
+                                    <th>Kepada</th>
+                                    <th>No. Invoice</th>
+                                    <th>Barang</th>
+                                    <th>Qty</th>
+                                    <th>Total Coly</th>
+                                    <th>Print</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal Daftar Surat Jalan Service -->
     <div class="modal fade" id="ModalSuratJalan" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">

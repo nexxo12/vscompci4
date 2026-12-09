@@ -147,6 +147,20 @@
                                 <div class="card m-b-30">
                                     <div class="card-body">
                                         <h4 class="mt-0 header-title">Data Buku Kas</h4>
+                                        <div class="row mb-3">
+                                            <div class="col-md-4 form-group">
+                                                <label for="filter-start-date">Tanggal Mulai</label>
+                                                <input type="date" id="filter-start-date" class="form-control">
+                                            </div>
+                                            <div class="col-md-4 form-group">
+                                                <label for="filter-end-date">Tanggal Akhir</label>
+                                                <input type="date" id="filter-end-date" class="form-control">
+                                            </div>
+                                            <div class="col-md-4 form-group d-flex align-items-end">
+                                                <button type="button" id="btn-filter-buku-kas" class="btn btn-primary mr-2">Filter</button>
+                                                <button type="button" id="btn-reset-filter-buku-kas" class="btn btn-secondary">Reset</button>
+                                            </div>
+                                        </div>
                                         <div class="table-responsive">
                                             <table id="datatable-buku-kas" class="table table-bordered nowrap" style="border-collapse: collapse; border-spacing: 0; width: 100%;">
                                                 <thead>

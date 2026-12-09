@@ -45,6 +45,45 @@ class PenjualanModel extends Model
             ->where('INV_PENJUALAN', $invoice)->findAll();
     }
 
+    public function listInvoiceSuratJalan()
+    {
+        return $this->table('penjualan')
+            ->select('penjualan.INV_PENJUALAN', false)
+            ->select('MAX(penjualan.TANGGAL_TRANSAKSI) AS INVOICE_DATE', false)
+            ->select("GROUP_CONCAT(master_barang.NAMA_BARANG ORDER BY penjualan.ID_PENJUALAN SEPARATOR ', ') AS BARANG", false)
+            ->select('COUNT(penjualan.ID_PENJUALAN) AS JUMLAH_ITEM', false)
+            ->join('master_barang', 'master_barang.ID_BARANG = penjualan.ID_BARANG')
+            ->where('penjualan.INV_PENJUALAN !=', '')
+            ->groupBy('penjualan.INV_PENJUALAN')
+            ->orderBy('INVOICE_DATE', 'DESC');
+    }
+
+    public function itemsInvoiceSuratJalan(mixed $invoice)
+    {
+        return $this->table('penjualan')
+            ->select(
+                'penjualan.ID_PENJUALAN, penjualan.INV_PENJUALAN, penjualan.TANGGAL_TRANSAKSI, ' .
+                'penjualan.JUMLAH_BELI, master_barang.ID_BARANG, master_barang.NAMA_BARANG'
+            )
+            ->join('master_barang', 'master_barang.ID_BARANG = penjualan.ID_BARANG')
+            ->where('penjualan.INV_PENJUALAN', $invoice)
+            ->orderBy('penjualan.ID_PENJUALAN', 'ASC')
+            ->findAll();
+    }
+
+    public function itemInvoiceSuratJalan(mixed $invoice, mixed $saleId)
+    {
+        return $this->table('penjualan')
+            ->select(
+                'penjualan.ID_PENJUALAN, penjualan.INV_PENJUALAN, penjualan.JUMLAH_BELI, ' .
+                'master_barang.NAMA_BARANG'
+            )
+            ->join('master_barang', 'master_barang.ID_BARANG = penjualan.ID_BARANG')
+            ->where('penjualan.INV_PENJUALAN', $invoice)
+            ->where('penjualan.ID_PENJUALAN', $saleId)
+            ->first();
+    }
+
     public function JumlahQTY(mixed $invoice)
     {
         return $this->table('penjualan')->selectSum('JUMLAH_BELI')

@@ -8,7 +8,7 @@ class SuratJalan extends Model
 {
     protected $table      = 'surat_jalan';
     protected $primaryKey = 'ID_SURAT';
-    protected $allowedFields = ['SURAT_NOMOR', 'SURAT_TYPE', 'SURAT_TANGGAL', 'SURAT_KEPADA', 'SURAT_ALAMAT', 'SURAT_BARANG', 'SURAT_QTY', 'SURAT_KETERANGAN', 'SURAT_SERIAL', 'SURAT_KERUSAKAN', 'SURAT_COLY', 'SURAT_STATUS', 'SURAT_TGL_TERIMA'];
+    protected $allowedFields = ['SURAT_NOMOR', 'SURAT_TYPE', 'SURAT_TANGGAL', 'SURAT_KEPADA', 'SURAT_ALAMAT', 'SURAT_BARANG', 'SURAT_QTY', 'SURAT_KETERANGAN', 'SURAT_SERIAL', 'SURAT_KERUSAKAN', 'SURAT_COLY', 'SURAT_STATUS', 'SURAT_TGL_TERIMA', 'SURAT_INVOICE'];
 
 
     public function RandomNumber()
@@ -31,6 +31,16 @@ class SuratJalan extends Model
         return $number;
     }
 
+    public function RandomNumberPengiriman()
+    {
+        do {
+            $number = mt_rand(100, 999999);
+            $exists = $this->where('SURAT_NOMOR', 'SJ-VSC-' . $number)->first();
+        } while ($exists !== null);
+
+        return $number;
+    }
+
     public function showSuratJalanService(mixed $nomor)
     {
         return $this->select('*')->where('ID_SURAT', $nomor)->findAll();
@@ -39,6 +49,14 @@ class SuratJalan extends Model
     public function printSuratJalanService(mixed $nomor)
     {
         return $this->select('*')->where('SURAT_NOMOR', $nomor)->findAll();
+    }
+
+    public function printSuratJalanPengiriman(mixed $nomor)
+    {
+        return $this->where('SURAT_NOMOR', $nomor)
+            ->where('SURAT_TYPE', 'kirim')
+            ->orderBy('ID_SURAT', 'ASC')
+            ->findAll();
     }
 
     public function deleteSuratJalanService(mixed $nomor)

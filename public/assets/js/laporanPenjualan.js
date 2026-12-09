@@ -374,6 +374,14 @@ function save_edit_invoice() {
 }
 
 $(document).ready(function() {
+        function renderCurrency(data, type) {
+            var amount = Number(data);
+            if (isNaN(amount)) {
+                amount = 0;
+            }
+            return type === 'display' ? 'Rp ' + amount.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : amount;
+        }
+
         table_laporan = $('#tbl-laporanpj').DataTable({
             processing: true,
             serverSide: true,
@@ -394,10 +402,6 @@ $(document).ready(function() {
                 }
             },
             columnDefs: [{
-                    targets: [5,6,7,8,9,10], // Target kolom indeks
-                    render: $.fn.dataTable.render.number(',', '.', 0, 'Rp ')
-                },
-                {
                     render: function(data, type, row) {
                         return row.view + ' ' + row.action + ' ' + row.print + ' ' + row.delete;
                     },
@@ -411,12 +415,37 @@ $(document).ready(function() {
                 text: ' Export',
                 className: 'ti-export btn btn-success',
                 title: 'Data Laporan', // Judul file excel
+                action: function(event, dataTable, button, config) {
+                    window.runDataTableExportWithLoading.call(this, 'excelHtml5', 'Mengekspor Excel...', event, dataTable, button, config);
+                },
                 exportOptions: {
                     columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // Mengeksplor kolom ID sampai Tanggal Pelunasan saja (Kolom Aksi indeks 12 dilewati)
+                    orthogonal: 'export',
                     modifier: {
                         search: 'applied', // 'applied' atau 'none'
                         // order: 'applied'
                     }
+                },
+                customize: function(xlsx) {
+                    var styles = xlsx.xl['styles.xml'];
+                    var sheet = xlsx.xl.worksheets['sheet1.xml'];
+                    var numFmts = $('numFmts', styles);
+                    var currencyFormat = '<numFmt numFmtId="164" formatCode="&quot;Rp&quot; #,##0;[Red](&quot;Rp&quot; #,##0)"/>';
+
+                    if (numFmts.length) {
+                        numFmts.attr('count', Number(numFmts.attr('count')) + 1).append(currencyFormat);
+                    } else {
+                        $('styleSheet', styles).prepend('<numFmts count="1">' + currencyFormat + '</numFmts>');
+                    }
+
+                    var cellXfs = $('cellXfs', styles);
+                    var currencyStyle = Number(cellXfs.attr('count'));
+                    cellXfs.append('<xf numFmtId="164" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/>');
+                    cellXfs.attr('count', currencyStyle + 1);
+
+                    ['F', 'G', 'H', 'I', 'J', 'K'].forEach(function(column) {
+                        $('c[r^="' + column + '"]', sheet).not('[r="' + column + '1"]').attr('s', currencyStyle);
+                    });
                 }
             }],
             columns: [{
@@ -435,22 +464,28 @@ $(document).ready(function() {
                     data: 'inv_ol'
                 },
                 {
-                    data: 'GRAND_TOTAL'
+                    data: 'GRAND_TOTAL',
+                    render: renderCurrency
                 },
                 {
-                    data: 'modal'
+                    data: 'modal',
+                    render: renderCurrency
                 },
                 {
-                    data: 'ongkir'
+                    data: 'ongkir',
+                    render: renderCurrency
                 },
                 {
-                    data: 'laba_ongkir'
+                    data: 'laba_ongkir',
+                    render: renderCurrency
                 },
                 {
-                    data: 'potongan'
+                    data: 'potongan',
+                    render: renderCurrency
                 },
                 {
-                    data: 'laba_bersih'
+                    data: 'laba_bersih',
+                    render: renderCurrency
                 },
                 {
                     data: 'INV_STATUS',

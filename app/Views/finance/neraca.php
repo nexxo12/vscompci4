@@ -198,7 +198,7 @@
                                             <h5 class="card-title mb-0 text-white">LIABILITAS & EKUITAS (PASIVA)</h5>
                                         </div>
                                         <div class="card-body">
-                                            <h6 class="text-uppercase text-muted font-weight-bold mb-3">1. Liabilitas (Kewajiban Jangka Pendek)</h6>
+                                            <h6 class="text-uppercase text-muted font-weight-bold mb-3">1. Liabilitas (Kewajiban)</h6>
 
                                             <div class="form-group row">
                                                 <label class="col-sm-6 col-form-label">Utang Usaha (Supplier) <span class="badge badge-soft-info">Auto DB</span></label>
@@ -218,6 +218,13 @@
                                                 <label class="col-sm-6 col-form-label">Utang Biaya Operasional (Listrik/WiFi)</label>
                                                 <div class="col-sm-6">
                                                     <input type="number" step="any" class="form-control text-right input-pasiva" name="utang_biaya_operasional" id="utang_biaya_operasional" value="0">
+                                                </div>
+                                            </div>
+
+                                            <div class="form-group row">
+                                                <label class="col-sm-6 col-form-label">Utang Pemegang Saham <span class="badge badge-soft-info">Auto DB</span></label>
+                                                <div class="col-sm-6">
+                                                    <input type="number" step="any" class="form-control text-right input-pasiva" name="utang_pemegang_saham" id="utang_pemegang_saham" value="<?= $auto['utang_pemegang_saham'] ?? 0 ?>">
                                                 </div>
                                             </div>
 
@@ -242,6 +249,13 @@
                                                 <label class="col-sm-6 col-form-label">Laba / (Rugi) Tahun Berjalan <span class="badge badge-soft-info">Auto DB</span></label>
                                                 <div class="col-sm-6">
                                                     <input type="number" step="any" class="form-control text-right input-pasiva" name="laba_tahun_berjalan" id="laba_tahun_berjalan" value="<?= $auto['laba_tahun_berjalan'] ?>">
+                                                </div>
+                                            </div>
+
+                                            <div class="form-group row">
+                                                <label class="col-sm-6 col-form-label">Dividen Interim (-) <span class="badge badge-soft-info">Auto DB</span></label>
+                                                <div class="col-sm-6">
+                                                    <input type="number" step="any" min="0" class="form-control text-right input-pasiva" name="dividen_interim" id="dividen_interim" value="<?= $auto['dividen_interim'] ?? 0 ?>">
                                                 </div>
                                             </div>
 

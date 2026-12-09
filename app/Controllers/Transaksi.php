@@ -111,23 +111,128 @@ class Transaksi extends BaseController
 
 	public function savePembelian()
 	{
-		if ($this->request->isAJAX()) {
-			$this->pembelian->insert([
-				'ID_BELI' => $this->request->getVar('id_pembelian'),
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Akses ditolak.'
+			]);
+		}
+
+		$idPembelian = $this->request->getVar('id_pembelian');
+		$idBarang = $this->request->getVar('idbarang');
+		$jumlahValue = $this->request->getVar('jumlah');
+		$hargaValue = $this->request->getVar('hargabeli');
+		$jumlah = is_scalar($jumlahValue)
+			? filter_var($jumlahValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+			: false;
+		$hargaBeli = is_scalar($hargaValue) && is_numeric($hargaValue) ? (float) $hargaValue : false;
+
+		if (
+			!is_string($idPembelian) || trim($idPembelian) === ''
+			|| !is_string($idBarang) || trim($idBarang) === ''
+			|| $jumlah === false
+			|| $hargaBeli === false
+			|| !is_finite($hargaBeli)
+			|| $hargaBeli < 0
+		) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Kode pembelian, barang, jumlah, dan harga beli harus diisi dengan benar.'
+			]);
+		}
+
+		$idBarang = trim($idBarang);
+		$db = \Config\Database::connect();
+		if (!$db->transBegin()) {
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Transaksi pembelian tidak dapat dimulai.'
+			]);
+		}
+
+		try {
+			$masterBarang = $db->query(
+				'SELECT STOK, HARGA_BELI_MASTER FROM master_barang WHERE ID_BARANG = ? FOR UPDATE',
+				[$idBarang]
+			)->getRowArray();
+
+			if (!$masterBarang) {
+				$db->transRollback();
+				return $this->response->setStatusCode(404)->setJSON([
+					'status' => 'error',
+					'message' => 'Barang tidak ditemukan pada master barang.'
+				]);
+			}
+
+			$stokLama = (int) ($masterBarang['STOK'] ?? 0);
+			if ($stokLama < 0) {
+				$db->transRollback();
+				return $this->response->setStatusCode(409)->setJSON([
+					'status' => 'error',
+					'message' => 'Stok master barang tidak valid; pembelian tidak disimpan.'
+				]);
+			}
+
+			if ($masterBarang['STOK'] === null && !$db->table('master_barang')
+				->where('ID_BARANG', $idBarang)
+				->update(['STOK' => 0])) {
+				throw new \RuntimeException('Gagal menginisialisasi stok master barang.');
+			}
+
+			$hargaLama = $masterBarang['HARGA_BELI_MASTER'];
+			$hargaBeliMaster = $stokLama > 0 && $hargaLama !== null && is_numeric($hargaLama)
+				? round(
+					(((float) $hargaLama * $stokLama) + ($hargaBeli * $jumlah)) / ($stokLama + $jumlah),
+					0,
+					PHP_ROUND_HALF_UP
+				)
+				: $hargaBeli;
+
+			$inserted = $this->pembelian->insert([
+				'ID_BELI' => trim($idPembelian),
 				'ID_SUPP' => $this->request->getVar('id_supp'),
-				'ID_BARANG' => $this->request->getVar('idbarang'),
+				'ID_BARANG' => $idBarang,
 				'ID_LOGIN' => $this->request->getVar('idlogin'),
-				'JUMLAH' => $this->request->getVar('jumlah'),
+				'JUMLAH' => $jumlah,
 				'NamaSUPP' => $this->request->getVar('nama_supp'),
 				'SATUAN' => $this->request->getVar('satuan'),
-				'HARGA_BELI' => $this->request->getVar('hargabeli'),
+				'HARGA_BELI' => $hargaBeli,
 				'TGL_GARANSI' => $this->request->getVar('garansi_buy'),
 				'TGL_BELI' => $this->request->getVar('tanggal_input'),
 				'BUY_PAYMENT' => $this->request->getVar('buy-payment'),
 				'BUY_TGL_TEMPO' => $this->request->getVar('pembelian-jatuh-tempo')
 			]);
+
+			if ($inserted === false || $db->transStatus() === false) {
+				throw new \RuntimeException('Gagal menyimpan transaksi pembelian.');
+			}
+
+			if (!$db->table('master_barang')->where('ID_BARANG', $idBarang)->update([
+				'HARGA_BELI_MASTER' => $hargaBeliMaster,
+				'G_TOTAL' => $hargaBeliMaster * ($stokLama + $jumlah)
+			]) || $db->transStatus() === false) {
+				throw new \RuntimeException('Gagal memperbarui harga beli master barang.');
+			}
+
+			if (!$db->transCommit()) {
+				throw new \RuntimeException('Gagal mengonfirmasi transaksi pembelian.');
+			}
+
+			return $this->response->setJSON([
+				'status' => 'success',
+				'message' => 'Data Pembelian Berhasil Ditambahkan'
+			]);
+		} catch (\Throwable $e) {
+			$db->transRollback();
+			log_message('error', 'Gagal menyimpan pembelian atau memperbarui harga master: {message}', [
+				'message' => $e->getMessage()
+			]);
+
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Pembelian gagal disimpan atau harga master barang gagal diperbarui.'
+			]);
 		}
-		return json_encode(['status' => 'success', 'message' => 'Data Pembelian Berhasil Ditambahkan']);
 	}
 	//  END CONTROLLER PEMBELIAN======================================
 
@@ -589,9 +694,199 @@ class Transaksi extends BaseController
 	public function NoSuratJalanPengiriman()
 	{
 		if ($this->request->isAJAX()) {
-			$result = $this->suratjalan->RandomNumber();
+			$result = $this->suratjalan->RandomNumberPengiriman();
 			return json_encode($result);
 		}
+	}
+
+	public function view_invoice_suratjalan()
+	{
+		$viewdata = $this->penjualanID->listInvoiceSuratJalan();
+		return DataTable::of($viewdata)->toJson(true);
+	}
+
+	public function detail_invoice_suratjalan()
+	{
+		$invoiceValue = $this->request->getGet('invoice');
+		if (!is_string($invoiceValue) || trim($invoiceValue) === '') {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Nomor invoice wajib diisi.'
+			]);
+		}
+
+		$items = $this->penjualanID->itemsInvoiceSuratJalan(trim($invoiceValue));
+		if ($items === []) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Barang untuk invoice tersebut tidak ditemukan.'
+			]);
+		}
+
+		return $this->response->setJSON($items);
+	}
+
+	public function saveSuratJalanPengiriman()
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(400)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.'
+			]);
+		}
+
+		$input = $this->request->getJSON(true);
+		if (!is_array($input)) {
+			return $this->response->setStatusCode(400)->setJSON([
+				'status' => 'error',
+				'message' => 'Data surat jalan tidak valid.'
+			]);
+		}
+
+		$nomorValue = $input['no_suratpengiriman'] ?? '';
+		$tanggalValue = $input['tanggal'] ?? '';
+		$kepadaValue = $input['kepada'] ?? '';
+		$alamatValue = $input['alamat'] ?? '';
+		$keteranganValue = $input['keterangan'] ?? '';
+		$colyValue = $input['coly'] ?? null;
+		$nomor = is_scalar($nomorValue) ? trim((string) $nomorValue) : '';
+		$tanggal = is_scalar($tanggalValue) ? trim((string) $tanggalValue) : '';
+		$kepada = is_scalar($kepadaValue) ? trim((string) $kepadaValue) : '';
+		$alamat = is_scalar($alamatValue) ? trim((string) $alamatValue) : '';
+		$keterangan = is_scalar($keteranganValue) ? trim((string) $keteranganValue) : '';
+		$coly = is_scalar($colyValue)
+			? filter_var($colyValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+			: false;
+		$items = $input['items'] ?? null;
+
+		$date = \DateTime::createFromFormat('!Y-m-d', $tanggal);
+		if (
+			!preg_match('/^SJ-VSC-\d+$/', $nomor)
+			|| !$date
+			|| $date->format('Y-m-d') !== $tanggal
+			|| $kepada === ''
+			|| strlen($kepada) > 256
+			|| $alamat === ''
+			|| strlen($alamat) > 256
+			|| strlen($keterangan) > 256
+			|| $coly === false
+			|| !is_array($items)
+			|| count($items) === 0
+		) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Lengkapi nomor, tanggal, penerima, alamat, total coly, dan minimal satu barang.'
+			]);
+		}
+
+		if ($this->suratjalan->where('SURAT_NOMOR', $nomor)->first()) {
+			return $this->response->setStatusCode(409)->setJSON([
+				'status' => 'error',
+				'message' => 'Nomor surat jalan sudah digunakan. Muat ulang halaman untuk nomor baru.'
+			]);
+		}
+
+		$rows = [];
+		$saleLineIds = [];
+		foreach ($items as $item) {
+			if (!is_array($item)) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Format barang tidak valid.'
+				]);
+			}
+
+			$invoiceIdValue = $item['invoice_id'] ?? '';
+			$saleIdValue = $item['penjualan_id'] ?? '';
+			$qtyValue = $item['qty'] ?? null;
+			$barangValue = $item['barang'] ?? '';
+			if (!is_scalar($invoiceIdValue) || !is_scalar($saleIdValue) || !is_scalar($qtyValue) || !is_scalar($barangValue)) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Data barang tidak valid.'
+				]);
+			}
+
+			$invoiceId = trim((string) $invoiceIdValue);
+			$saleId = trim((string) $saleIdValue);
+			$barang = trim((string) $barangValue);
+			$qty = false;
+
+			if ($invoiceId !== '') {
+				$saleId = filter_var($saleId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+				if ($saleId === false) {
+					return $this->response->setStatusCode(422)->setJSON([
+						'status' => 'error',
+						'message' => 'Detail barang invoice tidak valid.'
+					]);
+				}
+				if (isset($saleLineIds[$saleId])) {
+					return $this->response->setStatusCode(422)->setJSON([
+						'status' => 'error',
+						'message' => 'Barang invoice yang sama tidak dapat ditambahkan lebih dari satu kali.'
+					]);
+				}
+				$saleLineIds[$saleId] = true;
+
+				$saleItem = $this->penjualanID->itemInvoiceSuratJalan($invoiceId, $saleId);
+				if (!$saleItem) {
+					return $this->response->setStatusCode(422)->setJSON([
+						'status' => 'error',
+						'message' => 'Barang pada invoice ' . $invoiceId . ' tidak ditemukan.'
+					]);
+				}
+				$barang = trim((string) ($saleItem['NAMA_BARANG'] ?? ''));
+				$qty = filter_var($saleItem['JUMLAH_BELI'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+			} else {
+				$qty = filter_var($qtyValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+			}
+
+			if ($qty === false) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Jumlah barang harus bilangan bulat lebih dari nol.'
+				]);
+			}
+
+			if ($barang === '' || strlen($barang) > 256) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Nama barang wajib diisi dan maksimal 256 karakter.'
+				]);
+			}
+
+			$rows[] = [
+				'SURAT_NOMOR' => $nomor,
+				'SURAT_TYPE' => 'kirim',
+				'SURAT_TANGGAL' => $tanggal,
+				'SURAT_KEPADA' => $kepada,
+				'SURAT_ALAMAT' => $alamat,
+				'SURAT_BARANG' => $barang,
+				'SURAT_QTY' => $qty,
+				'SURAT_KETERANGAN' => $keterangan !== '' ? $keterangan : null,
+				'SURAT_COLY' => $coly,
+				'SURAT_STATUS' => 'Proses',
+				'SURAT_INVOICE' => $invoiceId !== '' ? $invoiceId : null
+			];
+		}
+
+		$db = \Config\Database::connect();
+		$db->transBegin();
+		$inserted = $this->suratjalan->insertBatch($rows);
+		if ($inserted === false || !$db->transStatus()) {
+			$db->transRollback();
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Surat jalan gagal disimpan.'
+			]);
+		}
+		$db->transCommit();
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'no_surat' => $nomor,
+			'message' => 'Surat jalan berhasil disimpan.'
+		]);
 	}
 
 	public function getBarangService()
@@ -642,12 +937,62 @@ class Transaksi extends BaseController
 		return view('/transaksi/printsj', $data);
 	}
 
+	public function printSuratPengiriman(string $no)
+	{
+		$suratjalan = $this->suratjalan->printSuratJalanPengiriman($no);
+		if ($suratjalan === []) {
+			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+		}
+
+		return view('/transaksi/print_surat_jalan_pengiriman', [
+			'tittle' => 'Print Surat Jalan ' . $no,
+			'viewsuratjalan' => $suratjalan
+		]);
+	}
+
 	public function view_daftar_suratjalan()
 	{
-		$viewdata = $this->suratjalan->table('surat_jalan')->select('ID_SURAT, SURAT_NOMOR, SURAT_TANGGAL, SURAT_KEPADA, SURAT_BARANG, SURAT_KERUSAKAN, SURAT_STATUS, SURAT_TGL_TERIMA')->orderBy('SURAT_TANGGAL', 'DSC');
+		$type = $this->request->getGet('surat_type');
+		$viewdata = $this->suratjalan->table('surat_jalan');
+
+		if ($type === 'kirim') {
+			$viewdata
+				->select('MAX(ID_SURAT) AS ID_SURAT', false)
+				->select('MAX(SURAT_TYPE) AS SURAT_TYPE', false)
+				->select('SURAT_NOMOR', false)
+				->select('MAX(SURAT_TANGGAL) AS SHIPMENT_DATE', false)
+				->select('MAX(SURAT_KEPADA) AS SHIPMENT_RECIPIENT', false)
+				->select('MAX(SURAT_ALAMAT) AS SHIPMENT_ADDRESS', false)
+				->select("GROUP_CONCAT(SURAT_BARANG ORDER BY ID_SURAT SEPARATOR ', ') AS SHIPMENT_ITEMS", false)
+				->select("GROUP_CONCAT(DISTINCT NULLIF(SURAT_INVOICE, '') SEPARATOR ', ') AS SHIPMENT_INVOICES", false)
+				->select('SUM(SURAT_QTY) AS SHIPMENT_QTY', false)
+				->select('MAX(SURAT_COLY) AS SHIPMENT_COLY', false)
+				->select('MAX(SURAT_KETERANGAN) AS SHIPMENT_NOTE', false)
+				->select('MAX(SURAT_KERUSAKAN) AS SHIPMENT_DAMAGE', false)
+				->select('MAX(SURAT_STATUS) AS SHIPMENT_STATUS', false)
+				->select('MAX(SURAT_TGL_TERIMA) AS SHIPMENT_DATE_RECEIVED', false)
+				->where('SURAT_TYPE', 'kirim')
+				->groupBy('SURAT_NOMOR')
+				->orderBy('SHIPMENT_DATE', 'DESC');
+		} else {
+			$viewdata->select(
+				'ID_SURAT, SURAT_TYPE, SURAT_NOMOR, SURAT_TANGGAL, SURAT_KEPADA, SURAT_ALAMAT, SURAT_BARANG, SURAT_INVOICE, SURAT_QTY, SURAT_COLY, SURAT_KETERANGAN, SURAT_KERUSAKAN, SURAT_STATUS, SURAT_TGL_TERIMA'
+			);
+			if ($type === 'Service') {
+				$viewdata->where('SURAT_TYPE', 'Service');
+			}
+			$viewdata->orderBy('SURAT_TANGGAL', 'DESC');
+		}
+
 		return DataTable::of($viewdata)->add('edit', function ($row) {
+			if ($row->SURAT_TYPE === 'kirim') {
+				return '';
+			}
 			return '<a href="/Transaksi/edit?id=' . $row->ID_SURAT . '" class="edit_SJ"><button class="btn btn-warning btn-sm ti-pencil-alt" type="button" onclick="edit_sj_service()"></button></a>';
 		})->add('print', function ($row) {
+			if ($row->SURAT_TYPE === 'kirim') {
+				return '<a href="/transaksi/suratjalan/printpengiriman/' . rawurlencode($row->SURAT_NOMOR) . '" class="print_SJ" target="_blank"><button class="btn btn-info btn-sm ti-printer" type="button"></button></a>';
+			}
 			return '<a href="/Transaksi/printsurat/' . $row->SURAT_NOMOR . '" class="print_SJ" target="_blank"><button class="btn btn-info btn-sm ti-printer" type="button"></button></a>';
 		})->add('delete', function ($row) {
 			return '<a href="/Transaksi/delete?id=' . $row->SURAT_NOMOR . '" class="delete_SJ"><button class="btn btn-danger btn-sm ti-trash" type="button" onclick="delete_sj_service()"></button></a>';

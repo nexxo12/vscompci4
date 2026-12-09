@@ -121,13 +121,16 @@ class Neraca extends BaseController
 			$utangUsaha        = (float) $this->request->getPost('utang_usaha');
 			$utangPajak        = (float) $this->request->getPost('utang_pajak');
 			$utangBiayaOps     = (float) $this->request->getPost('utang_biaya_operasional');
+			$utangPemegangSaham = (float) $this->request->getPost('utang_pemegang_saham');
 
 			$modalDisetor      = (float) $this->request->getPost('modal_disetor');
 			$labaDitahan       = (float) $this->request->getPost('laba_ditahan');
 			$labaTahunBerjalan = (float) $this->request->getPost('laba_tahun_berjalan');
+			$dividenInterim    = (float) $this->request->getPost('dividen_interim');
 
 			$totalAset              = ($kasTunai + $kasBank + $kasMarketplace + $piutangUsaha + $persediaan + $biayaDimuka) + ($asetTetap - $akumPenyusutan);
-			$totalLiabilitasEkuitas = ($utangUsaha + $utangPajak + $utangBiayaOps) + ($modalDisetor + $labaDitahan + $labaTahunBerjalan);
+			$totalLiabilitasEkuitas = ($utangUsaha + $utangPajak + $utangBiayaOps + $utangPemegangSaham)
+				+ ($modalDisetor + $labaDitahan + $labaTahunBerjalan - $dividenInterim);
 
 			// Validasi keseimbangan (Balance) khusus jika user ingin mengunci laporan
 			if ($statusLaporan === 'Terkunci' && round($totalAset) !== round($totalLiabilitasEkuitas)) {
@@ -151,9 +154,11 @@ class Neraca extends BaseController
 				'utang_usaha'              => $utangUsaha,
 				'utang_pajak'              => $utangPajak,
 				'utang_biaya_operasional'  => $utangBiayaOps,
+				'utang_pemegang_saham'     => $utangPemegangSaham,
 				'modal_disetor'            => $modalDisetor,
 				'laba_ditahan'             => $labaDitahan,
 				'laba_tahun_berjalan'      => $labaTahunBerjalan,
+				'dividen_interim'          => $dividenInterim,
 				'total_aset'               => $totalAset,
 				'total_liabilitas_ekuitas' => $totalLiabilitasEkuitas,
 				'catatan'                  => trim((string) $this->request->getPost('catatan')),

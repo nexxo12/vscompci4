@@ -13,9 +13,11 @@ $default = [
     'utang_usaha'              => 0,
     'utang_pajak'              => 0,
     'utang_biaya_operasional'  => 0,
+    'utang_pemegang_saham'     => 0,
     'modal_disetor'            => 0,
     'laba_ditahan'             => 0,
     'laba_tahun_berjalan'      => 0,
+    'dividen_interim'          => 0,
     'total_aset'               => 0,
     'total_liabilitas_ekuitas' => 0,
     'catatan'                  => '',
@@ -25,8 +27,8 @@ $n               = array_merge($default, $neraca ?? []);
 $totalKas        = $n['kas_tunai'] + $n['kas_bank'] + $n['kas_marketplace'];
 $totalAsetLancar = $totalKas + $n['piutang_usaha'] + $n['persediaan_barang'] + $n['biaya_dibayar_dimuka'];
 $asetTetapBersih = $n['aset_tetap'] - $n['akumulasi_penyusutan'];
-$totalLiabilitas = $n['utang_usaha'] + $n['utang_pajak'] + $n['utang_biaya_operasional'];
-$totalEkuitas    = $n['modal_disetor'] + $n['laba_ditahan'] + $n['laba_tahun_berjalan'];
+$totalLiabilitas = $n['utang_usaha'] + $n['utang_pajak'] + $n['utang_biaya_operasional'] + $n['utang_pemegang_saham'];
+$totalEkuitas    = $n['modal_disetor'] + $n['laba_ditahan'] + $n['laba_tahun_berjalan'] - $n['dividen_interim'];
 $tglCetak        = date('d F Y', strtotime($n['tanggal_cutoff']));
 ?>
 <!DOCTYPE html>
@@ -323,7 +325,7 @@ $tglCetak        = date('d F Y', strtotime($n['tanggal_cutoff']));
                     </thead>
                     <tbody>
                         <tr class="sec-title">
-                            <td colspan="2">LIABILITAS JANGKA PENDEK</td>
+                            <td colspan="2">LIABILITAS</td>
                         </tr>
                         <tr>
                             <td>Utang Usaha</td>
@@ -336,6 +338,10 @@ $tglCetak        = date('d F Y', strtotime($n['tanggal_cutoff']));
                         <tr>
                             <td>Utang Biaya Operasional (Listrik & WiFi)</td>
                             <td class="text-right"><?= number_format($n['utang_biaya_operasional'], 0, ',', '.') ?></td>
+                        </tr>
+                        <tr>
+                            <td>Utang Pemegang Saham</td>
+                            <td class="text-right"><?= number_format($n['utang_pemegang_saham'], 0, ',', '.') ?></td>
                         </tr>
                         <tr class="subtotal">
                             <td>Total Liabilitas</td>
@@ -356,6 +362,10 @@ $tglCetak        = date('d F Y', strtotime($n['tanggal_cutoff']));
                         <tr>
                             <td>Laba / (Rugi) Tahun Berjalan</td>
                             <td class="text-right"><?= number_format($n['laba_tahun_berjalan'], 0, ',', '.') ?></td>
+                        </tr>
+                        <tr>
+                            <td>Dividen Interim (-)</td>
+                            <td class="text-right">(<?= number_format($n['dividen_interim'], 0, ',', '.') ?>)</td>
                         </tr>
                         <tr class="subtotal">
                             <td>Total Ekuitas</td>

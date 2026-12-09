@@ -135,49 +135,6 @@ class Master extends BaseController
 		}
 	}
 
-	public function updateHargaMaster()
-	{
-		if (!$this->request->isAJAX()) {
-			return $this->response->setStatusCode(403)->setJSON([
-				'status' => 'error',
-				'message' => 'Akses ditolak.',
-			]);
-		}
-
-		$db = \Config\Database::connect();
-		$db->transBegin();
-
-		try {
-			$affectedRows = $this->masterbarang->updateHargaBeliMasterFromLatestPurchase();
-			$totalModalRow = $db->table('master_barang')
-				->selectSum('G_TOTAL', 'total_modal')
-				->where('STOK >', 0)
-				->get()
-				->getRow();
-
-			if ($db->transStatus() === false) {
-				throw new \RuntimeException('Sinkronisasi harga beli gagal.');
-			}
-
-			$db->transCommit();
-
-			return $this->response->setJSON([
-				'status' => 'success',
-				'affected_rows' => $affectedRows,
-				'total_modal' => (float) ($totalModalRow->total_modal ?? 0),
-			]);
-		} catch (\Throwable $e) {
-			$db->transRollback();
-			log_message('error', 'Gagal memperbarui harga beli master: {message}', ['message' => $e->getMessage()]);
-
-			return $this->response->setStatusCode(500)->setJSON([
-				'status' => 'error',
-				'message' => 'Terjadi kesalahan saat memperbarui harga beli master.',
-			]);
-		}
-	}
-
-
 	// ====================================================================
 
 	public function customer()
