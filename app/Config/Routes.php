@@ -41,6 +41,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/master_supplier', 'Master::supplier');
 	$routes->get('/laporan/penjualan', 'Finance::laporan_penjualan');
 	$routes->get('/purnajual/garansi', 'Transaksi::garansi');
+	$routes->post('/transaksi/set_garansi_masal', 'Transaksi::set_garansi_masal');
 	$routes->get('/pembelian', 'Transaksi::pembelian');
 	$routes->get('/laporan/pembelian', 'Finance::laporanbl');
 	$routes->get('/laporan/laba', 'Finance::laba');

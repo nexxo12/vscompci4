@@ -71,6 +71,9 @@
                             <div class="col-lg-6">
                                 <div class="card m-b-30">
                                     <div class="card-body">
+                                        <button type="button" class="btn btn-primary waves-effect waves-light mb-3" id="button-set-garansi-masal" onclick="set_garansi_masal()">
+                                            Set Garansi Masal
+                                        </button>
                                         <h4 class="mt-0 header-title">Daftar Garansi</h4>
                                         <div class="table-responsive">
                                             <table class="table table-bordered table-striped" id="tbl-garansi">
@@ -140,6 +143,55 @@
     </div>
     <!-- END wrapper -->
     <?= $this->include('layout/footer_js'); ?>
+    <script type="text/javascript">
+        function set_garansi_masal() {
+            Swal.fire({
+                title: 'Set garansi masal?',
+                text: 'Tanggal habis akan diisi 1 tahun setelah tanggal beli untuk data yang belum memiliki tanggal habis.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, proses',
+                cancelButtonText: 'Batal'
+            }).then(function(result) {
+                if (!result.isConfirmed) {
+                    return;
+                }
+
+                $.ajax({
+                    type: 'POST',
+                    url: '<?= base_url('/transaksi/set_garansi_masal') ?>',
+                    dataType: 'JSON',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    beforeSend: function() {
+                        $('#button-set-garansi-masal').prop('disabled', true);
+                    },
+                    success: function(response) {
+                        if (response.status !== 'success') {
+                            Swal.fire('Gagal', response.message || 'Gagal memperbarui tanggal garansi.', 'error');
+                            return;
+                        }
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: response.updated_rows + ' data garansi diperbarui.'
+                        });
+                    },
+                    error: function(xhr) {
+                        var message = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : 'Gagal memperbarui tanggal garansi.';
+                        Swal.fire('Gagal', message, 'error');
+                    },
+                    complete: function() {
+                        $('#button-set-garansi-masal').prop('disabled', false);
+                    }
+                });
+            });
+        }
+    </script>
 </body>
 
 </html>

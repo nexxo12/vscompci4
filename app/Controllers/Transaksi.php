@@ -539,6 +539,35 @@ class Transaksi extends BaseController
 		return json_encode(['status' => 'success']);
 	}
 
+	public function set_garansi_masal()
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(400)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
+		}
+
+		$db = \Config\Database::connect();
+		$updated = $db->table('garansi')
+			->set('TGL_HABIS', 'DATE_ADD(TGL_BELI, INTERVAL 1 YEAR)', false)
+			->where('TGL_HABIS', '0000-00-00')
+			->where('TGL_BELI !=', '0000-00-00')
+			->update();
+
+		if (!$updated) {
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Gagal memperbarui tanggal garansi.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'updated_rows' => $db->affectedRows(),
+		]);
+	}
+
 	// END CONTROLLER GARANSI======================================
 
 	// CONTROLLER SERVICE & RETURN===================================
