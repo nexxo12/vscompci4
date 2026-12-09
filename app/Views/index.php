@@ -422,7 +422,7 @@
                                         </div>
                                         <hr>
                                         <p class="text-muted mb-0">
-                                            Estimasi pajak dihitung dari omzet bruto bulan berjalan
+                                            Estimasi pajak dihitung dari omzet bruto CASH bulan berjalan
                                             (Rp <?= number_format($dashboardMonthlyRevenue, 0, ',', '.'); ?>).
                                         </p>
                                     </div>

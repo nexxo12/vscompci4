@@ -187,7 +187,14 @@ class Home extends BaseController
 			->get()
 			->getRowArray();
 
-		$monthlyRevenue = array_sum($trendRevenue);
+		$cashMonthlyRevenue = $db->table('inv_penjualan')
+			->select('COALESCE(SUM(GRAND_TOTAL), 0) AS omzet', false)
+			->where('BARANG', 'CASH')
+			->where('TGL_TRX >=', $monthStart)
+			->where('TGL_TRX <=', $today)
+			->get()
+			->getRowArray();
+		$monthlyRevenue = (float) ($cashMonthlyRevenue['omzet'] ?? 0);
 
 		$data = [
 			'tittle' => 'Dashboard - VSKomputer',
