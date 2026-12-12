@@ -204,7 +204,7 @@ $(document).on('click', '.btn-toggle-hpp', function(e) {
                     for (var i = 0; i < result.length; i++) {
                         $("#idbarang").val(result[i].ID_BARANG);
                         $("#namabarang").val(result[i].NAMA_BARANG);
-                        $("#modalbarang").val(result[i].HARGA_BELI);
+                        $("#modalbarang").val(result[i].HARGA_BELI_MASTER);
                         $('#Modalcaribrg').modal('hide');
                     }
                 },

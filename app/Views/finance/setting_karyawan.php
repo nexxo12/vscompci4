@@ -16,7 +16,28 @@
     <meta content="Mannatthemes" name="author" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <?= $this->include('layout/header_head'); ?>
+    <style>
+        #data-jabatan,
+        #tbl-setting-jabatan {
+            width: 100%;
+        }
 
+        #tbl-setting-jabatan {
+            table-layout: fixed;
+        }
+
+        #tbl-setting-jabatan th,
+        #tbl-setting-jabatan td {
+            overflow-wrap: anywhere;
+            vertical-align: middle;
+        }
+
+        #tbl-setting-jabatan th:last-child,
+        #tbl-setting-jabatan td:last-child {
+            white-space: nowrap;
+            width: 100px;
+        }
+    </style>
 </head>
 
 
@@ -66,17 +87,19 @@
                                 <div class="card m-b-30">
                                     <div class="card-body">
                                         <div class="d-flex flex-column align-items-center justify-content-center">
-                                            <h5 class="mb-0">Tambah Karyawan</h5>
+                                            <h5 class="mb-0" id="title-form-karyawan">Tambah Karyawan</h5>
                                             <button type="button" class="btn btn-primary waves-effect waves-light mt-1" id="btn-hide-karyawan" onclick="" style="display: none;"><span class="mdi mdi-minus-box mr-1"></span>Close</button>
                                             <button type="button" class="btn btn-primary waves-effect waves-light mt-1" id="btn-add-karyawan" onclick=""><span class="mdi mdi-plus-box mr-1"></span>Tambah</button>
                                         </div>
                                         <form action="" method="POST" id="form-add-karyawan" class="mt-2" style="display:none">
+                                            <input type="hidden" id="edit-id-karyawan">
                                             <!-- Input 1 -->
                                             <div class="form-group row">
                                                 <label for="idbarang" class="col-sm-2 col-form-label">Jabatan :</label>
                                                 <div class="col-sm-10">
                                                     <div class="input-group">
-                                                        <select class="form-control" name="kategori-jabatan-karyawan" id="kategori-jabatan-karyawan">
+                                                        <select class="form-control" name="kategori-jabatan-karyawan" id="kategori-jabatan-karyawan" required>
+                                                            <option value="">-- Pilih Jabatan --</option>
                                                             <?php foreach ($jabatan as $jbt) : ?>
                                                                 <option value="<?= $jbt['id_jabatan']; ?>"><?= $jbt['nama_jabatan']; ?></option>
                                                             <?php endforeach; ?>
@@ -97,7 +120,7 @@
                                             <div class="form-group row">
                                                 <label for="kategori" class="col-sm-2 col-form-label">Nama</label>
                                                 <div class="col-sm-10">
-                                                    <input class="form-control" type="text" name="nama-karyawan" id="nama-karyawan" placeholder="Masukkan nama..." value="">
+                                                    <input class="form-control" type="text" name="nama-karyawan" id="nama-karyawan" placeholder="Masukkan nama..." value="" required>
                                                 </div>
                                             </div>
 
@@ -112,6 +135,27 @@
                                                 <label for="kategori" class="col-sm-2 col-form-label">No HP</label>
                                                 <div class="col-sm-10">
                                                     <input class="form-control" type="number" name="hp-karyawan" id="hp-karyawan" placeholder="Masukkan hp..." value="">
+                                                </div>
+                                            </div>
+
+                                            <div class="form-group row">
+                                                <label for="bank-rekening-karyawan" class="col-sm-2 col-form-label">Bank</label>
+                                                <div class="col-sm-10">
+                                                    <input class="form-control" type="text" name="bank-rekening-karyawan" id="bank-rekening-karyawan" placeholder="Masukkan nama bank..." value="">
+                                                </div>
+                                            </div>
+
+                                            <div class="form-group row">
+                                                <label for="nomor-rekening-karyawan" class="col-sm-2 col-form-label">No. Rekening</label>
+                                                <div class="col-sm-10">
+                                                    <input class="form-control" type="text" name="nomor-rekening-karyawan" id="nomor-rekening-karyawan" placeholder="Masukkan nomor rekening..." value="">
+                                                </div>
+                                            </div>
+
+                                            <div class="form-group row">
+                                                <label for="nama-rekening-karyawan" class="col-sm-2 col-form-label">Nama Pemilik Rekening</label>
+                                                <div class="col-sm-10">
+                                                    <input class="form-control" type="text" name="nama-rekening-karyawan" id="nama-rekening-karyawan" placeholder="Masukkan nama pemilik rekening..." value="">
                                                 </div>
                                             </div>
 
@@ -190,6 +234,9 @@
                                                         <th>NIK</th>
                                                         <th>Email</th>
                                                         <th>HP</th>
+                                                        <th>Bank</th>
+                                                        <th>No. Rekening</th>
+                                                        <th>Nama Pemilik Rekening</th>
                                                         <th>Tgl Lahir</th>
                                                         <th>Jenkel</th>
                                                         <th>Alamat</th>
@@ -211,11 +258,12 @@
                                 <div class="card m-b-30">
                                     <div class="card-body">
                                         <div class="d-flex flex-column align-items-center justify-content-center">
-                                            <h5 class="mb-0">Tambah Jabatan</h5>
+                                            <h5 class="mb-0" id="title-form-jabatan">Tambah Jabatan</h5>
                                             <button type="button" class="btn btn-primary waves-effect waves-light mt-1" id="btn-hide-jabatan" onclick="" style="display: none;"><span class="mdi mdi-minus-box mr-1"></span>Close</button>
                                             <button type="button" class="btn btn-primary waves-effect waves-light mt-1" id="btn-add-jabatan" onclick=""><span class="mdi mdi-plus-box mr-1"></span>Tambah</button>
                                         </div>
                                         <form action="" method="POST" id="form-add-jabatan" class="mt-2" style="display: none;">
+                                            <input type="hidden" id="edit-id-jabatan">
                                             <!-- Input 2 -->
                                             <div class="form-group row">
                                                 <label for="namabarang" class="col-sm-2 col-form-label">Departement</label>
@@ -235,7 +283,7 @@
                                             <div class="form-group row">
                                                 <label for="kategori" class="col-sm-2 col-form-label">Gaji</label>
                                                 <div class="col-sm-10">
-                                                    <input class="form-control" type="number" name="gaji-jabatan" id="gaji-jabatan" placeholder="Masukkan gaji pokok..." value="" required>
+                                                    <input class="form-control" type="number" min="0" step="0.01" name="gaji-jabatan" id="gaji-jabatan" placeholder="Masukkan gaji pokok..." value="" required>
                                                 </div>
                                             </div>
 
@@ -256,7 +304,7 @@
                                             <button type="button" class="btn btn-primary waves-effect waves-light mt-1" id="btn-add-datajabatan" onclick=""><span class="mdi mdi-plus-box mr-1"></span>Tampilkan Data</button>
                                         </div>
                                         <div class="table-responsive mt-2" id="data-jabatan" style="display:none;">
-                                            <table class="table table-bordered table-striped" id="tbl-setting-jabatan">
+                                            <table class="table table-bordered table-striped w-100" id="tbl-setting-jabatan" style="width: 100%;">
                                                 <thead>
                                                     <tr>
                                                         <th>Departement</th>

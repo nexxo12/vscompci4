@@ -56,7 +56,7 @@ class Neraca extends BaseController
 		$autoData       = $this->neracaModel->hitungPosisiOtomatis($tanggalDefault);
 
 		$data = [
-			'tittle'          => 'Laporan Neraca (PT Perorangan)',
+			'tittle'          => 'Laporan Neraca PT Vinorious Sukses Komputindo',
 			'tanggal_default' => $tanggalDefault,
 			'auto'            => $autoData,
 		];

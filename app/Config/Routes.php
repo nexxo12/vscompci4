@@ -48,6 +48,16 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/laporan/buku_kas', 'Finance::buku_kas');
 	$routes->get('/laporan/penjualan', 'Finance::view_invoice');
 	$routes->get('/laporan/neraca', 'Neraca::neraca');
+	$routes->post('/finance/addnewKaryawan', 'Finance::addnewKaryawan');
+	$routes->get('/finance/showdatakaryawan', 'Finance::showdatakaryawan');
+	$routes->get('/finance/karyawan/(:num)', 'Finance::getKaryawan/$1');
+	$routes->post('/finance/karyawan/(:num)/edit', 'Finance::updateKaryawan/$1');
+	$routes->post('/finance/delete_karyawan', 'Finance::delete_karyawan');
+	$routes->post('/finance/addnewJabatan', 'Finance::addnewJabatan');
+	$routes->get('/finance/showdatajabatan', 'Finance::showdatajabatan');
+	$routes->get('/finance/jabatan/(:num)', 'Finance::getJabatan/$1');
+	$routes->post('/finance/jabatan/(:num)/edit', 'Finance::updateJabatan/$1');
+	$routes->post('/finance/delete_jabatan', 'Finance::delete_jabatan');
 	$routes->get('/transaksi/penjualan/addbarang', 'Transaksi::addbarang');
 	$routes->get('/laporan/penjualan/delete-invoice/(:segment)', 'Finance::deleteInvoicePenjualan/$1');
 	$routes->get('/transaksi/pembelian/deletePembelian/(:segment)', 'Transaksi::deletePembelian/$1');
@@ -80,9 +90,19 @@ $routes->get('/Transaksi/view_daftar_suratjalan', 'Transaksi::view_daftar_suratj
 
 $routes->get('/master_barang', 'Master::barang');
 
-$routes->get('/karyawan', 'Finance::index');
-$routes->get('/karyawan/pengaturan', 'Finance::setting');
-$routes->get('/karyawan/gaji', 'Finance::gaji');
+$routes->group('', ['filter' => 'auth'], function ($routes) {
+	$routes->get('/karyawan', 'Finance::index');
+	$routes->get('/karyawan/pengaturan', 'Finance::setting');
+	$routes->get('/karyawan/gaji', 'Penggajian::index');
+	$routes->get('/karyawan/gaji/data', 'Penggajian::data');
+	$routes->post('/karyawan/gaji/generate', 'Penggajian::generate');
+	$routes->get('/karyawan/gaji/(:num)', 'Penggajian::detail/$1');
+	$routes->post('/karyawan/gaji/(:num)/edit', 'Penggajian::update/$1');
+	$routes->post('/karyawan/gaji/(:num)/bayar', 'Penggajian::pay/$1');
+	$routes->post('/karyawan/gaji/(:num)/batal-bayar', 'Penggajian::cancelPayment/$1');
+	$routes->post('/karyawan/gaji/(:num)/hapus', 'Penggajian::delete/$1');
+	$routes->get('/karyawan/gaji/slip/(:num)', 'Penggajian::slip/$1');
+});
 
 $routes->get('/transaksi/liveOrder', 'Transaksi::liveOrder');
 

@@ -76,66 +76,334 @@ class Finance extends BaseController
 
 	public function addnewKaryawan()
 	{
-		if ($this->request->isAJAX()) {
-			$data = [
-				'id_jabatan' => $this->request->getVar('kategori-jabatan-karyawan'),
-				'nik_karyawan' => $this->request->getVar('nik-karyawan'),
-				'nama_karyawan' => ucwords($this->request->getVar('nama-karyawan')),
-				'email_karyawan' => $this->request->getVar('email-karyawan'),
-				'hp_karyawan' => $this->request->getVar('hp-karyawan'),
-				'ttl_karyawan' => $this->request->getVar('tl-karyawan'),
-				'jenkel_karyawan' => $this->request->getVar('jenkel-karyawan'),
-				'alamat_karyawan' => ucwords($this->request->getVar('alamat-karyawan')),
-				'tglmasuk_karyawan' => $this->request->getVar('tanggal-masuk-karyawan'),
-				'status_karyawan' => $this->request->getVar('status-karyawan')
-			];
-			$this->karyawan->insert($data);
-			return json_encode(['status' => 'success', 'message' => 'Data Buku Kas Berhasil Ditambahkan']);
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
 		}
+
+		$data = $this->karyawanPostData();
+		if ($data === null) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Jabatan dan nama karyawan wajib diisi.',
+			]);
+		}
+
+		if (!$this->karyawan->insert($data)) {
+			log_message('error', 'Gagal menambahkan data karyawan: ' . json_encode($this->karyawan->errors()));
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Data karyawan gagal disimpan.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'message' => 'Data karyawan berhasil ditambahkan.',
+		]);
+	}
+
+	public function getKaryawan(int $id)
+	{
+		$karyawan = $this->karyawan->find($id);
+		if ($karyawan === null) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Data karyawan tidak ditemukan.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'data' => $karyawan,
+		]);
+	}
+
+	public function updateKaryawan(int $id)
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
+		}
+		if ($this->karyawan->find($id) === null) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Data karyawan tidak ditemukan.',
+			]);
+		}
+
+		$data = $this->karyawanPostData();
+		if ($data === null) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Jabatan dan nama karyawan wajib diisi.',
+			]);
+		}
+
+		if (!$this->karyawan->update($id, $data)) {
+			log_message('error', 'Gagal mengubah data karyawan ' . $id . ': ' . json_encode($this->karyawan->errors()));
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Perubahan data karyawan gagal disimpan.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'message' => 'Data karyawan berhasil diperbarui.',
+		]);
 	}
 
 	public function addnewJabatan()
 	{
-		if ($this->request->isAJAX()) {
-			$data = [
-				'departement_jabatan' => ucwords($this->request->getVar('dept-jabatan')),
-				'nama_jabatan' => ucwords($this->request->getVar('nama-jabatan')),
-				'gaji_jabatan' => $this->request->getVar('gaji-jabatan'),
-			];
-			$this->jabatan->insert($data);
-			return json_encode(['status' => 'success', 'message' => 'Data Buku Kas Berhasil Ditambahkan']);
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
 		}
+
+		$data = $this->jabatanPostData();
+		if ($data === null) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Departemen, nama jabatan, dan gaji wajib diisi dengan benar.',
+			]);
+		}
+
+		$idJabatan = $this->jabatan->insert($data);
+		if ($idJabatan === false) {
+			log_message('error', 'Gagal menambahkan data jabatan: ' . json_encode($this->jabatan->errors()));
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Data jabatan gagal disimpan.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'message' => 'Data jabatan berhasil ditambahkan.',
+			'data' => array_merge(['id_jabatan' => (int) $idJabatan], $data),
+		]);
+	}
+
+	public function getJabatan(int $id)
+	{
+		$jabatan = $this->jabatan->find($id);
+		if ($jabatan === null) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Data jabatan tidak ditemukan.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'data' => $jabatan,
+		]);
+	}
+
+	public function updateJabatan(int $id)
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
+		}
+		if ($this->jabatan->find($id) === null) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Data jabatan tidak ditemukan.',
+			]);
+		}
+
+		$data = $this->jabatanPostData();
+		if ($data === null) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Departemen, nama jabatan, dan gaji wajib diisi dengan benar.',
+			]);
+		}
+
+		if (!$this->jabatan->update($id, $data)) {
+			log_message('error', 'Gagal mengubah data jabatan ' . $id . ': ' . json_encode($this->jabatan->errors()));
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Perubahan data jabatan gagal disimpan.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'message' => 'Data jabatan berhasil diperbarui.',
+			'data' => array_merge(['id_jabatan' => $id], $data),
+		]);
+	}
+
+	public function delete_jabatan()
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
+		}
+
+		$id = filter_var($this->request->getPost('id') ?? $this->request->getGet('id'), FILTER_VALIDATE_INT);
+		if ($id === false || $id < 1) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'ID jabatan tidak valid.',
+			]);
+		}
+		if ($this->jabatan->find($id) === null) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Data jabatan tidak ditemukan.',
+			]);
+		}
+		if ($this->karyawan->where('id_jabatan', $id)->countAllResults() > 0) {
+			return $this->response->setStatusCode(409)->setJSON([
+				'status' => 'error',
+				'message' => 'Jabatan masih digunakan oleh karyawan dan tidak dapat dihapus.',
+			]);
+		}
+		if (!$this->jabatan->delete($id)) {
+			log_message('error', 'Gagal menghapus data jabatan ' . $id);
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Data jabatan gagal dihapus.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'message' => 'Data jabatan berhasil dihapus.',
+		]);
 	}
 
 	public function showdatakaryawan()
 	{
 		$viewdata = $this->karyawan->table('karyawan')->select('id_karyawan, nik_karyawan, nama_karyawan, email_karyawan, 
-		hp_karyawan, ttl_karyawan, jenkel_karyawan, alamat_karyawan, tglmasuk_karyawan, status_karyawan, departement_jabatan, nama_jabatan')->join('jabatan', 'jabatan.id_jabatan = karyawan.id_jabatan')->orderBy('karyawan.id_jabatan', 'DESC');
+		hp_karyawan, bank_rekening_karyawan, nomor_rekening_karyawan, nama_rekening_karyawan, ttl_karyawan, jenkel_karyawan, alamat_karyawan, tglmasuk_karyawan, status_karyawan, departement_jabatan, nama_jabatan')->join('jabatan', 'jabatan.id_jabatan = karyawan.id_jabatan')->orderBy('karyawan.id_jabatan', 'DESC');
 		return DataTable::of($viewdata)->add('aksi', function ($row) {
-			return '<a href="/finance/edit_karyawan?id=' . $row->id_karyawan . '" class="edit-karyawan"><button class="btn btn-warning btn-sm ti-pencil-alt " type="button" onclick=""></button></a>';
+			return '<button class="btn btn-warning btn-sm edit-karyawan" type="button" data-id="' . (int) $row->id_karyawan . '" title="Edit"><i class="ti-pencil-alt"></i></button>';
 		})->add('delete', function ($row) {
-			return '<a href="/finance/delete_karyawan?id=' . $row->id_karyawan . '" class="delete-karyawan"><button class="btn btn-danger btn-sm ti-trash " type="button" onclick="delete_karyawan()"></button></a>';
+			return '<button class="btn btn-danger btn-sm delete-karyawan" type="button" data-id="' . (int) $row->id_karyawan . '" title="Hapus"><i class="ti-trash"></i></button>';
 		})->toJson(true);
 	}
 
 	public function delete_karyawan()
 	{
-		if ($this->request->isAJAX()) {
-			$idkaryawan = $this->request->getVar('id');
-			$this->karyawan->delete($idkaryawan);
-			$result = ['status' => 'success'];
-			return json_encode($result);
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Permintaan tidak valid.',
+			]);
 		}
+
+		$id = filter_var($this->request->getPost('id') ?? $this->request->getGet('id'), FILTER_VALIDATE_INT);
+		if ($id === false || $id < 1) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'ID karyawan tidak valid.',
+			]);
+		}
+		$karyawan = $this->karyawan->find($id);
+		if ($karyawan === null) {
+			return $this->response->setStatusCode(404)->setJSON([
+				'status' => 'error',
+				'message' => 'Data karyawan tidak ditemukan.',
+			]);
+		}
+		if ($this->gajikaryawan->where('id_karyawan', $id)->countAllResults() > 0) {
+			return $this->response->setStatusCode(409)->setJSON([
+				'status' => 'error',
+				'message' => 'Karyawan memiliki riwayat gaji dan tidak dapat dihapus.',
+			]);
+		}
+		if (!$this->karyawan->delete($id)) {
+			log_message('error', 'Gagal menghapus data karyawan ' . $id);
+			return $this->response->setStatusCode(500)->setJSON([
+				'status' => 'error',
+				'message' => 'Data karyawan gagal dihapus.',
+			]);
+		}
+
+		return $this->response->setJSON([
+			'status' => 'success',
+			'message' => 'Data karyawan berhasil dihapus.',
+		]);
 	}
 
 	public function showdatajabatan()
 	{
 		$viewdata = $this->jabatan->table('jabatan')->select('id_jabatan, departement_jabatan, nama_jabatan, gaji_jabatan');
 		return DataTable::of($viewdata)->add('delete', function ($row) {
-			return '<a href="/finance/delete_jabatan?id=' . $row->id_jabatan . '" class="delete-jabatan"><button class="btn btn-danger btn-sm ti-trash " type="button" onclick=""></button></a>';
+			return '<button class="btn btn-danger btn-sm delete-jabatan" type="button" data-id="' . (int) $row->id_jabatan . '" title="Hapus"><i class="ti-trash"></i></button>';
 		})->add('edit', function ($row) {
-			return '<a href="/finance/edit_jabatan?id=' . $row->id_jabatan . '" class="edit-jabatan"><button class="btn btn-warning btn-sm ti-pencil-alt" type="button" onclick=""></button></a>';
+			return '<button class="btn btn-warning btn-sm edit-jabatan" type="button" data-id="' . (int) $row->id_jabatan . '" title="Edit"><i class="ti-pencil-alt"></i></button>';
 		})->toJson(true);
+	}
+
+	private function karyawanPostData(): ?array
+	{
+		$idJabatan = filter_var($this->request->getPost('kategori-jabatan-karyawan'), FILTER_VALIDATE_INT);
+		$nik = trim((string) $this->request->getPost('nik-karyawan'));
+		$nama = trim((string) $this->request->getPost('nama-karyawan'));
+
+		if (
+			$idJabatan === false
+			|| $idJabatan < 1
+			|| $this->jabatan->find($idJabatan) === null
+			|| $nama === ''
+		) {
+			return null;
+		}
+
+		return [
+			'id_jabatan' => $idJabatan,
+			'nik_karyawan' => $nik,
+			'nama_karyawan' => ucwords($nama),
+			'email_karyawan' => $this->request->getPost('email-karyawan'),
+			'hp_karyawan' => $this->request->getPost('hp-karyawan'),
+			'bank_rekening_karyawan' => $this->request->getPost('bank-rekening-karyawan'),
+			'nomor_rekening_karyawan' => $this->request->getPost('nomor-rekening-karyawan'),
+			'nama_rekening_karyawan' => $this->request->getPost('nama-rekening-karyawan'),
+			'ttl_karyawan' => $this->request->getPost('tl-karyawan'),
+			'jenkel_karyawan' => $this->request->getPost('jenkel-karyawan'),
+			'alamat_karyawan' => ucwords(trim((string) $this->request->getPost('alamat-karyawan'))),
+			'tglmasuk_karyawan' => $this->request->getPost('tanggal-masuk-karyawan'),
+			'status_karyawan' => $this->request->getPost('status-karyawan'),
+		];
+	}
+
+	private function jabatanPostData(): ?array
+	{
+		$departemen = trim((string) $this->request->getPost('dept-jabatan'));
+		$nama = trim((string) $this->request->getPost('nama-jabatan'));
+		$gajiValue = $this->request->getPost('gaji-jabatan');
+
+		if (
+			$departemen === ''
+			|| $nama === ''
+			|| !is_numeric($gajiValue)
+			|| !is_finite((float) $gajiValue)
+			|| (float) $gajiValue < 0
+		) {
+			return null;
+		}
+
+		return [
+			'departement_jabatan' => ucwords($departemen),
+			'nama_jabatan' => ucwords($nama),
+			'gaji_jabatan' => (float) $gajiValue,
+		];
 	}
 	// END CONTROLLER PAGE FINANCE > KARYAWAN===================================
 	// CONTROLLER PAGE FINANCE / PENJUALAN===================================
