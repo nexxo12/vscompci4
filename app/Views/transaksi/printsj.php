@@ -21,27 +21,49 @@
     /* Styles specifically for printing */
     @media print {
 
-        /* Set page margins to zero for all pages */
         @page {
-            margin: 0 !important;
-            padding: 0 !important;
-            size: auto;
-            /* Let browser determine size or set a specific size like A4 */
+            size: A4 portrait;
+            margin: 5mm;
         }
 
-        /* Ensure body and html elements use full printable area */
         html,
         body {
             margin: 0 !important;
-            padding: 1mm !important;
-            width: 100% !important;
-            height: 100% !important;
-            max-width: 100% !important;
-            min-width: 100% !important;
+            padding: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            max-width: none !important;
+            min-width: 0 !important;
         }
 
         body {
             box-sizing: border-box;
+        }
+
+        .table-responsive {
+            display: table !important;
+            width: 100% !important;
+            overflow: visible !important;
+        }
+
+        .listbarang {
+            table-layout: fixed;
+        }
+
+        .listbarang th,
+        .listbarang td {
+            overflow-wrap: anywhere;
+        }
+
+        .tandatangan {
+            width: 70% !important;
+            margin: 0 auto;
+            table-layout: fixed;
+        }
+
+        .tandatangan td {
+            width: 50%;
+            text-align: center;
         }
 
         .nama-toko {
@@ -104,11 +126,9 @@
     <br>
     <table class="table-responsive tandatangan" border="0" width="100%" style="font-size: 14px;">
         <tr>
-            <td width="25%"></td>
             <td>
                 <div style="text-align:center;">Pengirim </div><br><br><br><br>(________)
             </td>
-            <td width="43%"></td>
             <td>
                 <div style="text-align:center;">Penerima</div><br><br><br><br>(________)
             </td>

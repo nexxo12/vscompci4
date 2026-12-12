@@ -46,6 +46,14 @@ class SuratJalan extends Model
         return $this->select('*')->where('ID_SURAT', $nomor)->findAll();
     }
 
+    public function showSuratJalanServiceByNumber(mixed $nomor)
+    {
+        return $this->select('*')
+            ->where('SURAT_NOMOR', $nomor)
+            ->where('SURAT_TYPE', 'Service')
+            ->findAll();
+    }
+
     public function printSuratJalanService(mixed $nomor)
     {
         return $this->select('*')->where('SURAT_NOMOR', $nomor)->findAll();

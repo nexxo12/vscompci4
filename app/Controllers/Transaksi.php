@@ -949,7 +949,7 @@ class Transaksi extends BaseController
 	{
 		if ($this->request->isAJAX()) {
 			$nomor = $this->request->getVar('no_suratservice');
-			$result = $this->suratjalan->showSuratJalanService($nomor);
+			$result = $this->suratjalan->showSuratJalanServiceByNumber($nomor);
 			return json_encode($result);
 		}
 	}

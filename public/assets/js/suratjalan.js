@@ -639,8 +639,8 @@ $("#btn-tambah-suratjalan-service").click(function(event) {
             },
             success: function(response) {
                console.log(response);
-               preview_suratjalan_service();
                 if (response.status === 'success') {
+                    preview_suratjalan_service();
                     $("#preview-sj-service").show();
                     alert('Data berhasil ditambahkan!');
                     // $('#sj-service-namabarang').val('');
