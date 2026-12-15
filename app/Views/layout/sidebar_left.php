@@ -69,6 +69,12 @@
                         <span>Master Supplier</span>
                     </a>
                 </li>
+                <li>
+                    <a href="/master-gudang" class="waves-effect">
+                        <i class="mdi mdi-warehouse"></i>
+                        <span>Master Gudang</span>
+                    </a>
+                </li>
             </ul>
             <hr>
             <ul>

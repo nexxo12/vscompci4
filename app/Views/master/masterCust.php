@@ -96,7 +96,7 @@
                                         <h4 class="mt-0 header-title mb-4">Daftar Data Customer</h4>
 
                                         <div class="table-responsive">
-                                            <table id="tbl-customer" class="table table-bordered table-striped dt-responsive nowrap" style="width: 100%;">
+                                            <table id="tbl-customer" class="table table-bordered table-striped nowrap" style="min-width: 650px; width: 100%;">
                                                 <thead class="thead-light">
                                                     <tr>
                                                         <th width="14%">ID Cust</th>

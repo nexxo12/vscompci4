@@ -35,6 +35,13 @@ $routes->setAutoRoute(true);
 // Route yang WAJIB login (Diproteksi Filter)
 $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/', 'Home::index');
+	$routes->get('/master-gudang', 'MasterGudang::index');
+	$routes->post('/master-gudang/stok', 'MasterGudang::stokData');
+	$routes->post('/master-gudang/mutasi', 'MasterGudang::mutasiData');
+	$routes->post('/master-gudang/cari-barang', 'MasterGudang::cariBarang');
+	$routes->post('/master-gudang/sinkronisasi-stok', 'MasterGudang::sinkronisasiStok');
+	$routes->get('/master-gudang/mutasi/cetak/(:segment)', 'MasterGudang::cetakTandaTerima/$1');
+	$routes->post('/master-gudang/simpan-mutasi', 'MasterGudang::simpanMutasi');
 	$routes->get('/transaksi/penjualan', 'Transaksi::penjualan');
 	$routes->get('/transaksi/proforma', 'Transaksi::proforma');
 	$routes->get('/master_customer', 'Master::customer');

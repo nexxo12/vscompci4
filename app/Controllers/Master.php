@@ -51,13 +51,27 @@ class Master extends BaseController
 	public function save_masterbarang()
 	{
 		if ($this->request->isAJAX()) {
-			$this->masterbarang->insert([
+			$db = \Config\Database::connect();
+			$db->transStart();
+			$inserted = $this->masterbarang->insert([
 				'ID_BARANG' => $this->request->getVar('idbarang'),
 				'ID_KATEGORI' => $this->request->getVar('kategori'),
 				'NAMA_BARANG' => $this->request->getVar('namabarang'),
 				'STOK' => 0,
 				'SATUAN' => 'unit',
 			]);
+			$synced = $db->query(
+				'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK) VALUES (?, 1, 0) ' .
+				'ON DUPLICATE KEY UPDATE STOK = VALUES(STOK)',
+				[$this->request->getVar('idbarang')]
+			);
+			$completed = $db->transComplete();
+			if ($inserted === false || $synced === false || !$completed || $db->transStatus() === false) {
+				return $this->response->setStatusCode(500)->setJSON([
+					'status' => 'error',
+					'message' => 'Barang atau stok gudang utama gagal disimpan.',
+				]);
+			}
 			$result = ['status' => 'success'];
 			return json_encode($result);
 		}
@@ -73,8 +87,18 @@ class Master extends BaseController
 
 	public function view_masterbarang()
 	{
-		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, STOK, master_barang.SATUAN, master_barang.G_TOTAL,master_barang.HARGA_JUAL')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->orderBy('master_barang.ID_BARANG', 'DESC');
-		return DataTable::of($viewdata)->add('aksi', function ($row) {
+		$viewdata = $this->masterbarang->table('master_barang')
+			->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, master_barang.STOK, master_barang.SATUAN, master_barang.G_TOTAL, master_barang.HARGA_JUAL, COALESCE(stok_retur.STOK, 0) AS STOK_RETUR', false)
+			->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')
+			->join('stok_gudang stok_retur', 'stok_retur.ID_BARANG = master_barang.ID_BARANG AND stok_retur.ID_GUDANG = 2', 'left')
+			->orderBy('master_barang.ID_BARANG', 'DESC');
+		return DataTable::of($viewdata)->edit('STOK', function ($row) {
+			$stock = (int) $row->STOK;
+			$returnStock = (int) $row->STOK_RETUR;
+			return $stock . ($returnStock > 0
+				? '<br><small class="badge badge-warning">Retur: ' . $returnStock . ' Unit</small>'
+				: '');
+		})->add('aksi', function ($row) {
 			return '<a href="/master/edit_barang?id=' . $row->ID_BARANG . '" class="edit-barang"><button class="btn btn-warning btn-sm ti-pencil-alt " type="button" onclick="edit_barang()"></button></a>';
 		})->add('delete', function ($row) {
 			return '<a href="/master/delete?id=' . $row->ID_BARANG . '" class="delete-barang"><button class="btn btn-danger btn-sm ti-trash " type="button" onclick="delete_barang()"></button></a>';
@@ -98,17 +122,52 @@ class Master extends BaseController
 	{
 		if ($this->request->isAJAX()) {
 			$idbarang = $this->request->getVar('kode-barang-edit');
+			$stokValue = $this->request->getVar('stok-barang-edit');
+			$hargaBeliValue = $this->request->getVar('harga-beli-terbaru-edit');
+			$stok = is_scalar($stokValue)
+				? filter_var($stokValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]])
+				: false;
+			$hargaBeli = is_scalar($hargaBeliValue) && is_numeric($hargaBeliValue)
+				? (float) $hargaBeliValue
+				: false;
+
+			if (
+				!is_string($idbarang) || trim($idbarang) === ''
+				|| $stok === false
+				|| $hargaBeli === false || !is_finite($hargaBeli) || $hargaBeli < 0
+			) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Stok dan harga beli harus berupa angka valid.',
+				]);
+			}
+
+			$stok = (int) $stok;
 			$data = [
-				'ID_BARANG' => $this->request->getVar('kode-barang-edit'),
+				'ID_BARANG' => $idbarang,
 				'ID_KATEGORI' => $this->request->getVar('kategori-barang-edit'),
 				'NAMA_BARANG' => $this->request->getVar('nama-barang-edit'),
-				'STOK' => $this->request->getVar('stok-barang-edit'),
+				'STOK' => (int) $stok,
 				'SATUAN' => $this->request->getVar('satuan-barang-edit'),
-				'HARGA_BELI_MASTER' => $this->request->getVar('harga-beli-terbaru-edit'),
+				'HARGA_BELI_MASTER' => (float) $hargaBeli,
 				'HARGA_JUAL' => $this->request->getVar('harga-jual-rekomendasi-edit'),
-				'G_TOTAL' => $this->request->getVar('stok-barang-edit') * $this->request->getVar('harga-beli-terbaru-edit'),
+				'G_TOTAL' => (float) ((int) $stok * (float) $hargaBeli),
 			];
-			$this->masterbarang->update($idbarang, $data);
+			$db = \Config\Database::connect();
+			$db->transStart();
+			$updated = $this->masterbarang->update($idbarang, $data);
+			$db->query(
+				'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK) VALUES (?, 1, ?) ' .
+				'ON DUPLICATE KEY UPDATE STOK = VALUES(STOK)',
+				[$idbarang, (int) $stok]
+			);
+			$completed = $db->transComplete();
+			if ($updated === false || !$completed || $db->transStatus() === false) {
+				return $this->response->setStatusCode(500)->setJSON([
+					'status' => 'error',
+					'message' => 'Data barang atau stok gudang utama gagal diperbarui.',
+				]);
+			}
 			$result = ['status' => 'success'];
 			return json_encode($result);
 		}

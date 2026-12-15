@@ -182,11 +182,12 @@ class Transaksi extends BaseController
 			$hargaLama = $masterBarang['HARGA_BELI_MASTER'];
 			$hargaBeliMaster = $stokLama > 0 && $hargaLama !== null && is_numeric($hargaLama)
 				? round(
-					(((float) $hargaLama * $stokLama) + ($hargaBeli * $jumlah)) / ($stokLama + $jumlah),
+					(((float) $hargaLama * (int) $stokLama) + ((float) $hargaBeli * (int) $jumlah)) / ((int) $stokLama + (int) $jumlah),
 					0,
 					PHP_ROUND_HALF_UP
 				)
 				: $hargaBeli;
+			$stokBaru = (int) $stokLama + (int) $jumlah;
 
 			$inserted = $this->pembelian->insert([
 				'ID_BELI' => trim($idPembelian),
@@ -208,10 +209,20 @@ class Transaksi extends BaseController
 			}
 
 			if (!$db->table('master_barang')->where('ID_BARANG', $idBarang)->update([
-				'HARGA_BELI_MASTER' => $hargaBeliMaster,
-				'G_TOTAL' => $hargaBeliMaster * ($stokLama + $jumlah)
+				'STOK' => (int) $stokBaru,
+				'HARGA_BELI_MASTER' => (float) $hargaBeliMaster,
+				'G_TOTAL' => (float) ((float) $hargaBeliMaster * (int) $stokBaru)
 			]) || $db->transStatus() === false) {
 				throw new \RuntimeException('Gagal memperbarui harga beli master barang.');
+			}
+
+			$db->query(
+				'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK) VALUES (?, 1, ?) ' .
+				'ON DUPLICATE KEY UPDATE STOK = VALUES(STOK)',
+				[$idBarang, (int) $stokBaru]
+			);
+			if ($db->transStatus() === false) {
+				throw new \RuntimeException('Gagal menyinkronkan stok gudang utama.');
 			}
 
 			if (!$db->transCommit()) {
