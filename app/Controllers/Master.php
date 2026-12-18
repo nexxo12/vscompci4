@@ -99,7 +99,9 @@ class Master extends BaseController
 				? '<br><small class="badge badge-warning">Retur: ' . $returnStock . ' Unit</small>'
 				: '');
 		})->add('aksi', function ($row) {
-			return '<a href="/master/edit_barang?id=' . $row->ID_BARANG . '" class="edit-barang"><button class="btn btn-warning btn-sm ti-pencil-alt " type="button" onclick="edit_barang()"></button></a>';
+			$itemId = rawurlencode((string) $row->ID_BARANG);
+			return '<a href="/master/edit_barang?id=' . $itemId . '" class="edit-barang"><button class="btn btn-warning btn-sm ti-pencil-alt " type="button" onclick="edit_barang()"></button></a> ' .
+				'<a href="/kartu-stok?barang=' . $itemId . '" title="Riwayat kartu stok" aria-label="Riwayat kartu stok"><button class="btn btn-info btn-sm ti-time" type="button" title="Riwayat kartu stok" aria-label="Riwayat kartu stok"></button></a>';
 		})->add('delete', function ($row) {
 			return '<a href="/master/delete?id=' . $row->ID_BARANG . '" class="delete-barang"><button class="btn btn-danger btn-sm ti-trash " type="button" onclick="delete_barang()"></button></a>';
 		})->toJson(true);
@@ -170,18 +172,62 @@ class Master extends BaseController
 				'G_TOTAL' => (float) ((int) $stok * (float) $hargaBeli),
 			];
 			$db = \Config\Database::connect();
-			$db->transStart();
+			if (!$db->transBegin()) {
+				return $this->response->setStatusCode(500)->setJSON([
+					'status' => 'error',
+					'message' => 'Transaksi perubahan barang tidak dapat dimulai.',
+				]);
+			}
+			$lockedProduct = $db->query(
+				'SELECT STOK FROM master_barang WHERE ID_BARANG = ? FOR UPDATE',
+				[$idbarang]
+			)->getRowArray();
+			if (!$lockedProduct) {
+				$db->transRollback();
+				return $this->response->setStatusCode(404)->setJSON([
+					'status' => 'error',
+					'message' => 'Data barang tidak ditemukan.',
+				]);
+			}
+			$stockRow = $db->query(
+				'SELECT STOK FROM stok_gudang WHERE ID_BARANG = ? AND ID_GUDANG = 1 FOR UPDATE',
+				[$idbarang]
+			)->getRowArray();
+			$oldStock = (int) ($stockRow['STOK'] ?? $lockedProduct['STOK'] ?? 0);
 			$updated = $this->masterbarang->update($idbarang, $data);
-			$db->query(
+			$stockUpdated = $db->query(
 				'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK) VALUES (?, 1, ?) ' .
 				'ON DUPLICATE KEY UPDATE STOK = VALUES(STOK)',
 				[$idbarang, (int) $stok]
 			);
-			$completed = $db->transComplete();
-			if ($updated === false || !$completed || $db->transStatus() === false) {
+			$ledgerUpdated = true;
+			if ($oldStock !== (int) $stok) {
+				$ledgerUpdated = $db->table('kartu_stok')->insert([
+					'ID_BARANG' => $idbarang,
+					'ID_GUDANG' => 1,
+					'JENIS_MUTASI' => 'KOREKSI',
+					'REF_NO' => 'EDIT-' . $idbarang . '-' . date('YmdHis'),
+					'STOK_AWAL' => $oldStock,
+					'QTY_MASUK' => (int) $stok > $oldStock ? (int) $stok - $oldStock : 0,
+					'QTY_KELUAR' => (int) $stok < $oldStock ? $oldStock - (int) $stok : 0,
+					'STOK_AKHIR' => (int) $stok,
+					'HARGA_MODAL' => (float) $hargaBeli,
+					'KETERANGAN' => 'Koreksi stok dari master barang',
+					'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
+				]);
+			}
+			if ($updated === false || $stockUpdated === false || $ledgerUpdated === false || $db->transStatus() === false) {
+				$db->transRollback();
 				return $this->response->setStatusCode(500)->setJSON([
 					'status' => 'error',
-					'message' => 'Data barang atau stok gudang utama gagal diperbarui.',
+					'message' => 'Data barang, stok gudang utama, atau kartu stok gagal diperbarui.',
+				]);
+			}
+			if (!$db->transCommit() || $db->transStatus() === false) {
+				$db->transRollback();
+				return $this->response->setStatusCode(500)->setJSON([
+					'status' => 'error',
+					'message' => 'Perubahan barang gagal dikonfirmasi.',
 				]);
 			}
 			$result = ['status' => 'success'];

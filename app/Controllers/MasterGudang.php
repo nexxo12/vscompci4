@@ -134,6 +134,26 @@ class MasterGudang extends BaseController
             $countRow = $db->query('SELECT COUNT(*) AS TOTAL_BARANG FROM master_barang')->getRowArray();
             $totalBarang = (int) ($countRow['TOTAL_BARANG'] ?? 0);
 
+            $syncReference = 'SYNC-' . date('YmdHis');
+            $loginId = session('ID_LOGIN');
+            $ledgerSync = $db->query(
+                "INSERT INTO kartu_stok
+                    (TANGGAL, ID_BARANG, ID_GUDANG, JENIS_MUTASI, REF_NO, STOK_AWAL, QTY_MASUK,
+                     QTY_KELUAR, STOK_AKHIR, HARGA_MODAL, KETERANGAN, ID_LOGIN)
+                 SELECT NOW(), mb.ID_BARANG, 1, 'KOREKSI', ?, COALESCE(sg.STOK, 0),
+                        GREATEST(COALESCE(mb.STOK, 0) - COALESCE(sg.STOK, 0), 0),
+                        GREATEST(COALESCE(sg.STOK, 0) - COALESCE(mb.STOK, 0), 0),
+                        COALESCE(mb.STOK, 0), COALESCE(mb.HARGA_BELI_MASTER, 0),
+                        'Sinkronisasi stok master barang', ?
+                 FROM master_barang mb
+                 LEFT JOIN stok_gudang sg ON sg.ID_BARANG = mb.ID_BARANG AND sg.ID_GUDANG = 1
+                 WHERE COALESCE(sg.STOK, 0) <> COALESCE(mb.STOK, 0)",
+                [$syncReference, is_scalar($loginId) ? (int) $loginId : null]
+            );
+            if ($ledgerSync === false || $db->transStatus() === false) {
+                throw new \RuntimeException('Gagal mencatat koreksi sinkronisasi ke kartu stok.');
+            }
+
             $stockSync = $db->query(
                 'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK)
                  SELECT ID_BARANG, 1, COALESCE(STOK, 0) FROM master_barang WHERE 1 = 1
@@ -291,6 +311,7 @@ class MasterGudang extends BaseController
                 );
             }
 
+            $stockBefore = $stock;
             if ($fromWarehouse > 0) {
                 $stock[$fromWarehouse] = (int) $stock[$fromWarehouse] - (int) $quantity;
                 if (!$db->table('stok_gudang')
@@ -344,6 +365,43 @@ class MasterGudang extends BaseController
                 'ID_LOGIN' => is_scalar($loginId) ? (int) $loginId : null,
             ])) {
                 throw new \RuntimeException('Gagal menyimpan catatan audit mutasi.');
+            }
+
+            $ledgerEntries = [];
+            if ($fromWarehouse > 0) {
+                $ledgerEntries[] = [
+                    'warehouse' => $fromWarehouse,
+                    'movement' => $toWarehouse === 0 ? 'KLAIM_SUPP' : 'MUTASI_KELUAR',
+                    'incoming' => 0,
+                    'outgoing' => (int) $quantity,
+                ];
+            }
+            if ($toWarehouse > 0) {
+                $ledgerEntries[] = [
+                    'warehouse' => $toWarehouse,
+                    'movement' => $fromWarehouse === 0 ? 'RETUR_CUST' : 'MUTASI_MASUK',
+                    'incoming' => (int) $quantity,
+                    'outgoing' => 0,
+                ];
+            }
+
+            foreach ($ledgerEntries as $entry) {
+                $warehouse = (int) $entry['warehouse'];
+                if (!$db->table('kartu_stok')->insert([
+                    'ID_BARANG' => $itemId,
+                    'ID_GUDANG' => $warehouse,
+                    'JENIS_MUTASI' => $entry['movement'],
+                    'REF_NO' => $mutationNumber,
+                    'STOK_AWAL' => (int) ($stockBefore[$warehouse] ?? 0),
+                    'QTY_MASUK' => (int) $entry['incoming'],
+                    'QTY_KELUAR' => (int) $entry['outgoing'],
+                    'STOK_AKHIR' => (int) ($stock[$warehouse] ?? 0),
+                    'HARGA_MODAL' => (float) ($barang['HARGA_BELI_MASTER'] ?? 0),
+                    'KETERANGAN' => $description !== '' ? $description : 'Mutasi gudang',
+                    'ID_LOGIN' => is_scalar($loginId) ? (int) $loginId : null,
+                ])) {
+                    throw new \RuntimeException('Gagal mencatat mutasi gudang ke kartu stok.');
+                }
             }
 
             $completed = $db->transComplete();

@@ -36,6 +36,14 @@ $routes->setAutoRoute(true);
 $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/', 'Home::index');
 	$routes->get('/master-gudang', 'MasterGudang::index');
+	$routes->get('/kartu-stok', 'KartuStok::index');
+	$routes->get('/stock-opname', 'KartuStok::opname');
+	$routes->get('/stock-opname/buat', 'KartuStok::createOpname');
+	$routes->get('/stock-opname/barang', 'KartuStok::syncOpnameItems');
+	$routes->post('/stock-opname/simpan', 'KartuStok::saveOpname');
+	$routes->get('/stock-opname/(:num)', 'KartuStok::detailOpname/$1');
+	$routes->post('/stock-opname/(:num)/approve', 'KartuStok::approveOpname/$1');
+	$routes->post('/stock-opname/(:num)/reject', 'KartuStok::rejectOpname/$1');
 	$routes->post('/master-gudang/stok', 'MasterGudang::stokData');
 	$routes->post('/master-gudang/mutasi', 'MasterGudang::mutasiData');
 	$routes->post('/master-gudang/cari-barang', 'MasterGudang::cariBarang');

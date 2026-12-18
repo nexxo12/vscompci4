@@ -76,6 +76,18 @@
                         <span>Master Gudang</span>
                     </a>
                 </li>
+                <li>
+                    <a href="/kartu-stok" class="waves-effect">
+                        <i class="mdi mdi-clipboard-list"></i>
+                        <span>Kartu Stok</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/stock-opname" class="waves-effect">
+                        <i class="mdi mdi-clipboard-check"></i>
+                        <span>Stock Opname</span>
+                    </a>
+                </li>
             </ul>
             <hr>
             <ul>

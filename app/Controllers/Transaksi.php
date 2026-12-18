@@ -240,6 +240,22 @@ class Transaksi extends BaseController
 				throw new \RuntimeException('Gagal menyinkronkan stok gudang utama.');
 			}
 
+			if (!$db->table('kartu_stok')->insert([
+				'ID_BARANG' => $idBarang,
+				'ID_GUDANG' => 1,
+				'JENIS_MUTASI' => 'PEMBELIAN',
+				'REF_NO' => trim($idPembelian),
+				'STOK_AWAL' => (int) $stokLama,
+				'QTY_MASUK' => (int) $jumlah,
+				'QTY_KELUAR' => 0,
+				'STOK_AKHIR' => (int) $stokBaru,
+				'HARGA_MODAL' => (float) $hargaBeli,
+				'KETERANGAN' => 'Pembelian barang',
+				'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
+			]) || $db->transStatus() === false) {
+				throw new \RuntimeException('Gagal mencatat pembelian ke kartu stok.');
+			}
+
 			if (!$db->transCommit()) {
 				throw new \RuntimeException('Gagal mengonfirmasi transaksi pembelian.');
 			}
