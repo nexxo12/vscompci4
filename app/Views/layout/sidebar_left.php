@@ -1,4 +1,5 @@
 <!-- ========== Left Sidebar Start ========== -->
+<?php $sidebarIsSuper = strtolower(trim((string) session()->get('LEVEL'))) === 'super'; ?>
 <div class="left side-menu">
     <button type="button" class="button-menu-mobile button-menu-mobile-topbar open-left waves-effect">
         <i class="ion-close"></i>
@@ -79,6 +80,7 @@
             <hr>
             <ul>
                 <li class="menu-title">Finance</li>
+                <?php if ($sidebarIsSuper) : ?>
                 <li class="has_sub">
                     <a href="javascript:void(0);" class="waves-effect"><i class="mdi mdi-account-multiple"></i> <span> Karyawan </span> <span class="float-right"><i class="mdi mdi-chevron-right"></i></span></a>
                     <ul class="list-unstyled">
@@ -86,14 +88,17 @@
                         <li><a href="/karyawan/gaji"><i class="mdi mdi-cash-usd"></i>Gaji</a></li>
                     </ul>
                 </li>
+                <?php endif; ?>
                 <li class="has_sub">
                     <a href="javascript:void(0);" class="waves-effect"><i class="mdi mdi-book-open-page-variant"></i> <span> Laporan </span> <span class="float-right"><i class="mdi mdi-chevron-right"></i></span></a>
                     <ul class="list-unstyled">
                         <li><a href="/laporan/penjualan"><i class="mdi mdi-currency-usd"></i>Penjualan</a></li>
+                        <?php if ($sidebarIsSuper) : ?>
                         <li><a href="/laporan/pembelian"><i class="mdi mdi-currency-usd"></i>Pembelian</a></li>
                         <li><a href="/laporan/buku_kas"><i class="mdi mdi-book-open-variant"></i>Buku Kas</a></li>
                         <li><a href="/laporan/neraca"><i class="mdi mdi-scale-balance"></i>Neraca (demo)</a></li>
                         <li><a href="/laporan/laba"><i class="mdi mdi-currency-usd"></i>Laba</a></li>
+                        <?php endif; ?>
                     </ul>
                 </li>
             </ul>

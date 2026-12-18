@@ -1,4 +1,8 @@
 $(document).ready(function() {
+   if (!$('#tbl-laporan-pembelian').length) {
+        return;
+   }
+
    function formatRupiah(value) {
         return 'Rp ' + Number(value || 0).toLocaleString('id-ID');
    }

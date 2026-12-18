@@ -20,6 +20,7 @@ class Filters extends BaseConfig
 		'toolbar'  => DebugToolbar::class,
 		'honeypot' => Honeypot::class,
 		'auth'     => \App\Filters\AuthFilter::class,
+		'super'    => \App\Filters\SuperFilter::class,
 	];
 
 	/**
@@ -73,5 +74,28 @@ class Filters extends BaseConfig
 	 *
 	 * @var array
 	 */
-	public $filters = [];
+	public $filters = [
+		'super' => [
+			'before' => [
+				'finance/*',
+				'finance',
+				'Finance/*',
+				'Finance',
+				'karyawan',
+				'karyawan/*',
+				'Karyawan',
+				'Karyawan/*',
+				'neraca',
+				'neraca/*',
+				'Neraca',
+				'Neraca/*',
+				'laporan/*',
+				'Laporan/*',
+				'user/setting',
+				'user/create',
+				'user/update',
+				'user/delete',
+			],
+		],
+	];
 }

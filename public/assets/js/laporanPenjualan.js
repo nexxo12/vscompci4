@@ -374,6 +374,8 @@ function save_edit_invoice() {
 }
 
 $(document).ready(function() {
+        var isKasirReport = $('#tbl-laporanpj').data('role') === 'kasir';
+
         function renderCurrency(data, type) {
             var amount = Number(data);
             if (isNaN(amount)) {
@@ -403,9 +405,12 @@ $(document).ready(function() {
             },
             columnDefs: [{
                     render: function(data, type, row) {
+                        if (isKasirReport) {
+                            return row.action;
+                        }
                         return row.view + ' ' + row.action + ' ' + row.print + ' ' + row.delete;
                     },
-                    targets: 12 // Target kolom indeks
+                    targets: isKasirReport ? 6 : 12 // Target kolom indeks
                 }
             ],
             dom: 'Bfrtip',
@@ -419,7 +424,7 @@ $(document).ready(function() {
                     window.runDataTableExportWithLoading.call(this, 'excelHtml5', 'Mengekspor Excel...', event, dataTable, button, config);
                 },
                 exportOptions: {
-                    columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // Mengeksplor kolom ID sampai Tanggal Pelunasan saja (Kolom Aksi indeks 12 dilewati)
+                    columns: isKasirReport ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], // Kolom aksi tidak ikut diekspor
                     orthogonal: 'export',
                     modifier: {
                         search: 'applied', // 'applied' atau 'none'
@@ -443,12 +448,34 @@ $(document).ready(function() {
                     cellXfs.append('<xf numFmtId="164" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/>');
                     cellXfs.attr('count', currencyStyle + 1);
 
-                    ['F', 'G', 'H', 'I', 'J', 'K'].forEach(function(column) {
+                    (isKasirReport ? ['F'] : ['F', 'G', 'H', 'I', 'J', 'K']).forEach(function(column) {
                         $('c[r^="' + column + '"]', sheet).not('[r="' + column + '1"]').attr('s', currencyStyle);
                     });
                 }
             }],
-            columns: [{
+            columns: isKasirReport ? [{
+                    data: 'id_inv'
+                },
+                {
+                    data: 'TGL_TRX'
+                },
+                {
+                    data: 'INV_JATUH_TEMPO'
+                },
+                {
+                    data: 'BARANG'
+                },
+                {
+                    data: 'inv_ol'
+                },
+                {
+                    data: 'GRAND_TOTAL',
+                    render: renderCurrency
+                },
+                {
+                    data: 'action'
+                }
+            ] : [{
                     data: 'id_inv'
                 },
                 {

@@ -84,6 +84,14 @@ $routes->get('/login', 'Auth::index');
 $routes->post('Auth/login', 'Auth::proses_login');
 $routes->get('Auth/logout', 'Auth::logout');
 
+$routes->group('user', ['filter' => 'auth'], function ($routes) {
+	$routes->get('detail', 'UserManagement::detail');
+	$routes->get('setting', 'UserManagement::setting', ['filter' => 'super']);
+	$routes->post('create', 'UserManagement::create', ['filter' => 'super']);
+	$routes->post('update', 'UserManagement::update', ['filter' => 'super']);
+	$routes->post('delete', 'UserManagement::delete', ['filter' => 'super']);
+});
+
 $routes->get('/transaksi/penjualan/print/(:segment)', 'Transaksi::printnota/$1');
 $routes->get('/transaksi/suratjalan/printsurat/(:segment)', 'Transaksi::printsurat/$1');
 $routes->get('/transaksi/suratjalan/printpengiriman/(:segment)', 'Transaksi::printSuratPengiriman/$1');

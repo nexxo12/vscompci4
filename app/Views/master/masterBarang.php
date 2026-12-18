@@ -6,6 +6,7 @@
  * @var mixed $total_modal
  * @var mixed $total_master
  */
+$masterIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
 ?>
 <!DOCTYPE html>
 <html>
@@ -219,11 +220,11 @@
                                                         </select>
                                                         <input type="text" class="form-control" name="satuan-barang-edit" id="satuan-barang-edit" value="Unit" hidden>
                                                         <label for="exampleInputEmail1">Stok</label>
-                                                        <input type="number" class="form-control" name="stok-barang-edit" id="stok-barang-edit" value="0">
+                                                        <input type="number" class="form-control" name="stok-barang-edit" id="stok-barang-edit" value="0"<?= $masterIsKasir ? ' readonly' : ''; ?>>
                                                         <label for="exampleInputEmail1">Harga Beli Terbaru</label>
-                                                        <input type="number" class="form-control" name="harga-beli-terbaru-edit" id="harga-beli-terbaru-edit" value="0">
+                                                        <input type="number" class="form-control" name="harga-beli-terbaru-edit" id="harga-beli-terbaru-edit" value="0"<?= $masterIsKasir ? ' readonly' : ''; ?>>
                                                         <label for="exampleInputEmail1">Harga Jual Rekomendasi</label>
-                                                        <input type="number" class="form-control" name="harga-jual-rekomendasi-edit" id="harga-jual-rekomendasi-edit" value="0">
+                                                        <input type="number" class="form-control" name="harga-jual-rekomendasi-edit" id="harga-jual-rekomendasi-edit" value="0"<?= $masterIsKasir ? ' readonly' : ''; ?>>
                                                         <div class="text-center mt-3">
                                                             <button type="button" class="btn btn-primary" id="save-edit-barang" onclick="save_edit_barang()">Save</button>
                                                         </div>

@@ -7,6 +7,7 @@
  * @var array $supplier
  * @var array $showpembelian
  */
+$pembelianIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
 ?>
 <html>
 
@@ -169,7 +170,7 @@
 
                                         <div class="card-body">
                                             <div class="table-responsive">
-                                                <table class="table table-bordered table-striped text-nowrap" id="tbl-total-pembelian-by-month">
+                                                <table class="table table-bordered table-striped text-nowrap" id="tbl-total-pembelian-by-month" data-role="<?= esc($pembelianIsKasir ? 'kasir' : 'super'); ?>">
                                                     <thead>
                                                         <tr>
                                                             <th>ID</th>
@@ -181,7 +182,9 @@
                                                             <th>Tanggal Beli</th>
                                                             <th>Tanggal Input</th>
                                                             <th>Pembayaran</th>
+                                                            <?php if (!$pembelianIsKasir) : ?>
                                                             <th>Aksi</th>
+                                                            <?php endif; ?>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -203,7 +206,7 @@
                                     <div class="card-body">
                                         <h4 class="mt-0 header-title">History Semua Pembelian:</h4>
                                         <div class="table-responsive">
-                                            <table id="tbl-show-all-buy" class="table text-nowrap">
+                                            <table id="tbl-show-all-buy" class="table text-nowrap" data-role="<?= esc($pembelianIsKasir ? 'kasir' : 'super'); ?>">
                                                 <thead>
                                                     <tr>
                                                         <th>ID</th>
@@ -215,7 +218,9 @@
                                                         <th>Tanggal Beli</th>
                                                         <th>Tanggal Input</th>
                                                         <th>Pembayaran</th>
+                                                        <?php if (!$pembelianIsKasir) : ?>
                                                         <th>Aksi</th>
+                                                        <?php endif; ?>
                                                     </tr>
                                                 </thead>
                                                 <tbody>

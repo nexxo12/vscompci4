@@ -14,8 +14,10 @@
                     <div class="dropdown-item noti-title">
                         <h5>Welcome <?php echo session('NAMA_LOGIN'); ?></h5>
                     </div>
-                    <a class="dropdown-item" href="#"><i class="mdi mdi-account-circle m-r-5 text-muted"></i> Profile</a>
-                    <a class="dropdown-item" href="#"><i class="mdi mdi-settings m-r-5 text-muted"></i> Settings</a>
+                    <a class="dropdown-item" href="<?= site_url('user/detail'); ?>"><i class="mdi mdi-account-circle m-r-5 text-muted"></i> Detail User</a>
+                    <?php if (strtolower(trim((string) session()->get('LEVEL'))) === 'super') : ?>
+                        <a class="dropdown-item" href="<?= site_url('user/setting'); ?>"><i class="mdi mdi-settings m-r-5 text-muted"></i> Setting User</a>
+                    <?php endif; ?>
                     <div class="dropdown-divider"></div>
                     <a class="dropdown-item" href="<?php echo base_url('auth/logout'); ?>"><i class="mdi mdi-logout m-r-5 text-muted"></i> Logout</a>
                 </div>

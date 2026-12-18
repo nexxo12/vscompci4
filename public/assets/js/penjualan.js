@@ -20,6 +20,9 @@ $(document).ready(function() {
 
         let data = JSON.parse(savedData);
         daftarField.forEach(function(fieldName) {
+            if (fieldName === 'alamat' && String($('#customer').val()) !== '1') {
+                return;
+            }
             if (data[fieldName] !== undefined && data[fieldName] !== '') {
                 let $el = $('[name="' + fieldName + '"]');
                 if ($el.length) {
@@ -65,11 +68,20 @@ $(document).ready(function() {
         // $("#input_supp").attr("style", "display: none");
         var select = $('#supp_buy').val();
         $("#refmp").attr("style", "display: none");
+        function bersihkanAlamatDraft() {
+            $('#alamat input[name="alamat"]').val('');
+            var savedData = localStorage.getItem('draft_input_penjualan_vsk');
+            if (!savedData) return;
+            var data = JSON.parse(savedData);
+            data.alamat = '';
+            localStorage.setItem('draft_input_penjualan_vsk', JSON.stringify(data));
+        }
         $('#customer').on('change', function() {
             if (this.value == 8 || this.value == 5 || this.value == 10) {
                 $("#refmp").attr("style", "visibility: visible");
                 $("#alamat").attr("style", "display: none");
                 $("#nama").attr("style", "visibility: visible");
+                bersihkanAlamatDraft();
             } else if (this.value == 1) {
                 $("#alamat").attr("style", "visibility: visible");
                 $("#refmp").attr("style", "display: none");
@@ -78,8 +90,10 @@ $(document).ready(function() {
                 $("#refmp").attr("style", "display: none");
                 $("#alamat").attr("style", "display: none");
                 $("#nama").attr("style", "display: none");
+                bersihkanAlamatDraft();
             }
         });
+        $('#customer').trigger('change');
 });
 
 function rupiah(nStr) {

@@ -55,6 +55,13 @@ class Transaksi extends BaseController
 	}
 	public function deletePembelian()
 	{
+		if (strtolower(trim((string) session()->get('LEVEL'))) !== 'super') {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Anda tidak memiliki akses untuk menghapus pembelian.',
+			]);
+		}
+
 		if ($this->request->isAJAX()) {
 			$idpembelian = $this->request->getVar('id');
 			$this->pembelian->delete($idpembelian);
@@ -86,6 +93,10 @@ class Transaksi extends BaseController
 			->join('master_barang', 'master_barang.ID_BARANG = pembelian_barang.ID_BARANG')
 			->join('supplier', 'supplier.ID_SUPP = pembelian_barang.ID_SUPP')->where('month(TGL_BELI)', date('m'))->where('year(TGL_BELI)', date('Y'))
 			->orderBy('TGL_BELI', 'DESC');
+		if (strtolower(trim((string) session()->get('LEVEL'))) !== 'super') {
+			return DataTable::of($viewdata)->toJson(true);
+		}
+
 		return DataTable::of($viewdata)->add('delete', function ($row) {
 			return '<a href="/Transaksi/deletePembelian?id=' . $row->ID_BELI . '" class="delete-buy"><button class="btn btn-danger btn-sm mdi mdi-delete" type="button" onclick="deletePembelian()"></button></a>';
 		})->toJson(true);
@@ -96,6 +107,10 @@ class Transaksi extends BaseController
 		$viewdata = $this->pembelian->table('pembelian_barang')->select('ID_BELI, NAMA_BARANG, supplier.NAMA, NamaSUPP, JUMLAH, pembelian_barang.SATUAN, HARGA_BELI, TGL_GARANSI, TGL_BELI, BUY_PAYMENT')
 			->join('master_barang', 'master_barang.ID_BARANG = pembelian_barang.ID_BARANG')
 			->join('supplier', 'supplier.ID_SUPP = pembelian_barang.ID_SUPP')->orderBy('TGL_BELI', 'DESC');
+		if (strtolower(trim((string) session()->get('LEVEL'))) !== 'super') {
+			return DataTable::of($viewdata)->toJson(true);
+		}
+
 		return DataTable::of($viewdata)->add('delete', function ($row) {
 			return '<a href="/Transaksi/deletePembelian?id=' . $row->ID_BELI . '" class="delete-buy"><button class="btn btn-danger btn-sm mdi mdi-delete" type="button" onclick="deletePembelian()"></button></a>';
 		})->toJson(true);

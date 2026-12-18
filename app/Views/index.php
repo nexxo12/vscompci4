@@ -82,7 +82,26 @@
                         </div>
                         <!-- end page title end breadcrumb -->
 
+                        <?php if (session()->getFlashdata('warning')) : ?>
+                            <div class="alert alert-warning"><?= esc(session()->getFlashdata('warning')); ?></div>
+                        <?php endif; ?>
+                        <?php if (session()->getFlashdata('success')) : ?>
+                            <div class="alert alert-success"><?= esc(session()->getFlashdata('success')); ?></div>
+                        <?php endif; ?>
 
+                        <?php if (!empty($dashboardIsKasir)) : ?>
+                            <div class="row justify-content-center">
+                                <div class="col-lg-8">
+                                    <div class="card m-b-30 text-center">
+                                        <div class="card-body py-5">
+                                            <i class="mdi mdi-hand-wave-outline text-primary" style="font-size: 3rem;"></i>
+                                            <h3 class="mt-3"><?= esc($dashboardGreeting); ?>, <?= esc($dashboardName); ?></h3>
+                                            <p class="mb-0 text-muted">Hari ini <?= esc($dashboardDate); ?></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php else : ?>
                         <div class="row">
                             <!-- Column -->
                             <div class="col-md-6 col-lg-6 col-xl-3">
@@ -429,6 +448,7 @@
                                 </div>
                             </div>
                         </div>
+                        <?php endif; ?>
 
                     </div> <!-- Page content Wrapper -->
 
@@ -442,6 +462,7 @@
         </div>
         <!-- END wrapper -->
         <?= $this->include('layout/footer_js'); ?>
+        <?php if (empty($dashboardIsKasir)) : ?>
         <script>
             $('#dashboard-low-stock-table').DataTable({
                 paging: true,
@@ -579,6 +600,7 @@
                 });
             })();
         </script>
+        <?php endif; ?>
 </body>
 
 </html>

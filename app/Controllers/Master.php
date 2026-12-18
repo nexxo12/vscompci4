@@ -124,6 +124,20 @@ class Master extends BaseController
 			$idbarang = $this->request->getVar('kode-barang-edit');
 			$stokValue = $this->request->getVar('stok-barang-edit');
 			$hargaBeliValue = $this->request->getVar('harga-beli-terbaru-edit');
+			$isKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
+			$existing = null;
+			if ($isKasir) {
+				$existing = $this->masterbarang->showbarangbyid($idbarang);
+				if (empty($existing)) {
+					return $this->response->setStatusCode(404)->setJSON([
+						'status' => 'error',
+						'message' => 'Data barang tidak ditemukan.',
+					]);
+				}
+				$existing = $existing[0];
+				$stokValue = $existing['STOK'];
+				$hargaBeliValue = $existing['HARGA_BELI_MASTER'];
+			}
 			$stok = is_scalar($stokValue)
 				? filter_var($stokValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]])
 				: false;
@@ -150,7 +164,9 @@ class Master extends BaseController
 				'STOK' => (int) $stok,
 				'SATUAN' => $this->request->getVar('satuan-barang-edit'),
 				'HARGA_BELI_MASTER' => (float) $hargaBeli,
-				'HARGA_JUAL' => $this->request->getVar('harga-jual-rekomendasi-edit'),
+				'HARGA_JUAL' => $isKasir
+					? ($existing['HARGA_JUAL'] ?? null)
+					: $this->request->getVar('harga-jual-rekomendasi-edit'),
 				'G_TOTAL' => (float) ((int) $stok * (float) $hargaBeli),
 			];
 			$db = \Config\Database::connect();

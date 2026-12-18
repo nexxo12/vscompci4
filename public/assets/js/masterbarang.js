@@ -126,7 +126,11 @@ function edit_barang() {
                     $('#kategori-barang-edit').val(result[i].ID_KATEGORI).change();
                     $('#stok-barang-edit').val(result[i].STOK);
                     $('#harga-beli-terbaru-edit').val(result[i].HARGA_BELI_MASTER);
-                    $('#harga-jual-rekomendasi-edit').val(Math.round(result[i].HARGA_BELI_MASTER * 1.2));
+                    if ($('#harga-jual-rekomendasi-edit').prop('readonly')) {
+                        $('#harga-jual-rekomendasi-edit').val(result[i].HARGA_JUAL);
+                    } else {
+                        $('#harga-jual-rekomendasi-edit').val(Math.round(result[i].HARGA_BELI_MASTER * 1.2));
+                    }
 
                 }
             },

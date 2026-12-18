@@ -4,6 +4,7 @@
 /**
  * @var string $tittle
  */
+$laporanIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
 ?>
 
 <head>
@@ -88,7 +89,7 @@
                                     <div class="card-body">
 
                                         <div class="table-responsive">
-                                            <table class="table table-bordered table-striped" id="tbl-laporanpj">
+                                            <table class="table table-bordered table-striped" id="tbl-laporanpj" data-role="<?= esc($laporanIsKasir ? 'kasir' : 'super'); ?>">
                                                 <thead>
                                                     <tr>
                                                         <th>Nota</th>
@@ -97,12 +98,14 @@
                                                         <th>Customer</th>
                                                         <th>Keterangan</th>
                                                         <th>Total Penjualan</th>
+                                                        <?php if (!$laporanIsKasir) : ?>
                                                         <th>Modal</th>
                                                         <th>Biaya kurang</th>
                                                         <th>Biaya lebih</th>
                                                         <th>Admin MP</th>
                                                         <th>Laba Bersih</th>
                                                         <th>Status Pencairan</th>
+                                                        <?php endif; ?>
                                                         <th style="width: 12%; text-align:center">Aksi</th>
                                                         <!-- <th></th>
                                                         <th></th> -->
@@ -130,6 +133,7 @@
 
         </div>
         <!-- End Right content here -->
+        <?php if (!$laporanIsKasir) : ?>
         <!-- Modal edit-->
         <div class="modal fade" id="modal-edit" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
@@ -374,6 +378,7 @@
             </div>
         </div>
         <!-- END Modal VIEW-->
+        <?php endif; ?>
     </div>
     <!-- END wrapper -->
     <?= $this->include('layout/footer_js'); ?>

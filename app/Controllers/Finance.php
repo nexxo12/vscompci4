@@ -417,6 +417,11 @@ class Finance extends BaseController
 
 	public function view_invoice() //function modal edit penjualan tabel bawah tampil list barang
 	{
+		if (strtolower(trim((string) session()->get('LEVEL'))) === 'kasir' && $this->request->getVar('invoice')) {
+			session()->setFlashdata('warning', 'Anda tidak memiliki akses ke detail invoice.');
+			return redirect()->to('/');
+		}
+
 		$invoice = $this->request->getVar('invoice');
 		$result_listnota = $this->penjualanID->GetListNota($invoice);
 		$result_qty = $this->penjualanID->JumlahQTY($invoice);
@@ -434,6 +439,11 @@ class Finance extends BaseController
 
 	public function edit_invoice() //pertimbangkan perlu diganti short by invoice dari db penjualan (on proses)
 	{
+		if (strtolower(trim((string) session()->get('LEVEL'))) === 'kasir') {
+			session()->setFlashdata('warning', 'Anda tidak memiliki akses ke pengubahan invoice.');
+			return redirect()->to('/');
+		}
+
 		$invoice = $this->request->getVar('invoice');
 		$result = $this->inv_pj->show_edit_inv($invoice);
 		return json_encode($result);
@@ -441,6 +451,11 @@ class Finance extends BaseController
 
 	public function saveinfoinvoice()
 	{
+		if (strtolower(trim((string) session()->get('LEVEL'))) === 'kasir') {
+			session()->setFlashdata('warning', 'Anda tidak memiliki akses ke pengubahan invoice.');
+			return redirect()->to('/');
+		}
+
 		if ($this->request->isAJAX()) {
 			$invoice = $this->request->getVar('invoice');
 			$tgl_trx = $this->request->getVar('tangal-laporan-edit');
@@ -485,10 +500,13 @@ class Finance extends BaseController
 	public function viewdata_invoice_penjualan()
 	{
 		$request = \Config\Services::request();
+		$isSuper = strtolower(trim((string) session()->get('LEVEL'))) === 'super';
 
-		$viewdata = $this->inv_pj->select('id_inv, TGL_TRX, BARANG, inv_ol, GRAND_TOTAL, ongkir, laba_ongkir, potongan, modal, 
-		laba_bersih, INV_JATUH_TEMPO, INV_STATUS')->orderBy('TGL_TRX', 'DESC');
-		return DataTable::of($viewdata)->filter(function ($builder) use ($request) {
+		$columns = $isSuper
+			? 'id_inv, TGL_TRX, BARANG, inv_ol, GRAND_TOTAL, ongkir, laba_ongkir, potongan, modal, laba_bersih, INV_JATUH_TEMPO, INV_STATUS'
+			: 'id_inv, TGL_TRX, BARANG, inv_ol, GRAND_TOTAL, INV_JATUH_TEMPO';
+		$viewdata = $this->inv_pj->select($columns)->orderBy('TGL_TRX', 'DESC');
+		$table = DataTable::of($viewdata)->filter(function ($builder) use ($request) {
 			$startDate = $request->getGet('pj_start_date');
 			$endDate = $request->getGet('pj_end_date');
 
@@ -496,7 +514,15 @@ class Finance extends BaseController
 				$builder->where('TGL_TRX >=', $startDate)
 					->where('TGL_TRX <=', $endDate);
 			}
-		})->add('view', function ($row) {
+		});
+
+		if (!$isSuper) {
+			return $table->add('action', function ($row) {
+				return '<a href="/transaksi/penjualan/print/' . $row->id_inv . '" target="_blank" class="btn btn-success btn-sm ti-printer"></a>';
+			})->toJson(true);
+		}
+
+		return $table->add('view', function ($row) {
 			return '<a href="/finance/view_invoice?invoice=' . $row->id_inv . '" class="view-invoice"><button class="btn btn-primary btn-sm ti-list " type="button" onclick="view_inv()"></button></a>';
 		})->add('action', function ($row) {
 			return '<a href="/finance/edit_invoice?invoice=' . $row->id_inv . '" class="edit-invoice"><button class="btn btn-primary btn-sm ti-pencil-alt " type="button" onclick="edit_invoice()"></button></a>';
@@ -517,6 +543,11 @@ class Finance extends BaseController
 
 	public function deleteInvoicePenjualan(mixed $id)
 	{
+		if (strtolower(trim((string) session()->get('LEVEL'))) === 'kasir') {
+			session()->setFlashdata('warning', 'Anda tidak memiliki akses untuk menghapus invoice.');
+			return redirect()->to('/');
+		}
+
 		$this->inv_pj->delete($id);
 		$this->penjualanID->where('INV_PENJUALAN', $id)->delete();
 		$this->garansi->where('INV_PENJUALAN', $id)->delete();

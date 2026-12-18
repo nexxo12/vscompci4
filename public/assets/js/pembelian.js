@@ -5,6 +5,8 @@ $(document).ready(function() {
   showPembelianbyMonth();
 });
 
+var isKasirPurchase = $('#tbl-total-pembelian-by-month').data('role') === 'kasir';
+
 function refreshid_Pembelian() {
         $.ajax({
             type: "POST",
@@ -92,57 +94,60 @@ function showBuySupplier() {
 }
 
 function showPembelianbyMonth() {
+var columns = [{
+        data: 'ID_BELI'
+    },
+    {
+        data: 'NAMA_BARANG'
+    },
+    {
+        data: 'JUMLAH'
+    },
+    {
+        data: 'HARGA_BELI'
+    },
+    {
+        data: 'NAMA'
+    },
+    {
+        data: 'NamaSUPP'
+    },
+    {
+        data: 'TGL_GARANSI'
+    },
+    {
+        data: 'TGL_BELI'
+    },
+    {
+        data: 'BUY_PAYMENT'
+    }
+];
+var columnDefs = [{
+    targets: [3],
+    render: $.fn.dataTable.render.number(',', '.', 0, 'Rp ')
+}];
+if (!isKasirPurchase) {
+    columns.push({
+        data: 'delete',
+        orderable: false,
+        searchable: false
+    });
+    columnDefs.unshift({
+        render: function(data, type, row) {
+            return row.delete;
+        },
+        targets: 9
+    });
+}
+
 $('#tbl-total-pembelian-by-month').DataTable({
             autoWidth: true,
             processing: true,
             serverSide: true,
             ajax: '/Transaksi/showpembelianMonth',
             type: 'POST',
-            columnDefs: [
-                {
-                    render: function(data, type, row) {
-                        return row.delete; 
-                    },
-                    targets: 9 // Target kolom indeks
-                },
-                {
-                    targets: [3],
-                    render: $.fn.dataTable.render.number(',', '.', 0, 'Rp ')
-                }
-            
-            ],
-            columns: [{
-                    data: 'ID_BELI',
-                },
-                {
-                    data: 'NAMA_BARANG'
-                },
-                {
-                    data: 'JUMLAH'
-                },
-                {
-                    data: 'HARGA_BELI'
-                },
-                {
-                    data: 'NAMA'
-                },
-                {
-                    data: 'NamaSUPP'
-                },
-                {
-                    data: 'TGL_GARANSI'
-                },
-                {
-                    data: 'TGL_BELI'
-                },
-                {
-                    data: 'BUY_PAYMENT'
-                },
-                {
-                    data: 'delete', orderable: false, searchable: false
-                },
-
-            ]
+            columnDefs: columnDefs,
+            columns: columns
     });
 
 }
@@ -179,57 +184,60 @@ function showPembelianAll() {
     $('#text-tampil-all-buy').hide();
     $('#card-history-all-buy').show();
     $('#tbl-show-all-buy').DataTable().destroy();
+var columns = [{
+        data: 'ID_BELI'
+    },
+    {
+        data: 'NAMA_BARANG'
+    },
+    {
+        data: 'JUMLAH'
+    },
+    {
+        data: 'HARGA_BELI'
+    },
+    {
+        data: 'NAMA'
+    },
+    {
+        data: 'NamaSUPP'
+    },
+    {
+        data: 'TGL_GARANSI'
+    },
+    {
+        data: 'TGL_BELI'
+    },
+    {
+        data: 'BUY_PAYMENT'
+    }
+];
+var columnDefs = [{
+    targets: [3],
+    render: $.fn.dataTable.render.number(',', '.', 0, 'Rp ')
+}];
+if (!isKasirPurchase) {
+    columns.push({
+        data: 'delete',
+        orderable: false,
+        searchable: false
+    });
+    columnDefs.unshift({
+        render: function(data, type, row) {
+            return row.delete;
+        },
+        targets: 9
+    });
+}
+
 $('#tbl-show-all-buy').DataTable({
             autoWidth: true,
             processing: true,
             serverSide: true,
             ajax: '/Transaksi/showpembelianAll',
             type: 'POST',
-            columnDefs: [
-                {
-                    render: function(data, type, row) {
-                        return row.delete; 
-                    },
-                    targets: 9 // Target kolom indeks
-                },
-                {
-                    targets: [3],
-                    render: $.fn.dataTable.render.number(',', '.', 0, 'Rp ')
-                }
-            
-            ],
-            columns: [{
-                    data: 'ID_BELI',
-                },
-                {
-                    data: 'NAMA_BARANG'
-                },
-                {
-                    data: 'JUMLAH'
-                },
-                {
-                    data: 'HARGA_BELI'
-                },
-                {
-                    data: 'NAMA'
-                },
-                {
-                    data: 'NamaSUPP'
-                },
-                {
-                    data: 'TGL_GARANSI'
-                },
-                {
-                    data: 'TGL_BELI'
-                },
-                {
-                    data: 'BUY_PAYMENT'
-                },
-                {
-                    data: 'delete', orderable: false, searchable: false
-                },
-
-            ]
+            columnDefs: columnDefs,
+            columns: columns
     });
      $('#text-tampil-all-buy').show();
      $('#loading-tampil-all-buy').hide();
