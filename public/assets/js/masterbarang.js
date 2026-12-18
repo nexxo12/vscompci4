@@ -4,11 +4,16 @@ $(document).ready(function() {
 });
 
 function viewdata_masterbarang() {
-$('#tbl-masterbarang').DataTable({
+var masterBarangTable = $('#tbl-masterbarang').DataTable({
             processing: true,
             serverSide: true,
-            ajax: '/master/view_masterbarang',
-            type: 'POST',
+            ajax: {
+                url: '/master/view_masterbarang',
+                type: 'GET',
+                data: function(data) {
+                    data.filter_stok = $('input[name="filter-stok-masterbarang"]:checked').val();
+                }
+            },
             columnDefs: [{
                     targets: [5,6], // Target kolom indeks
                     render: $.fn.dataTable.render.number(',', '.', 0, 'Rp ')
@@ -53,6 +58,10 @@ $('#tbl-masterbarang').DataTable({
 
             ]
         });
+
+    $('input[name="filter-stok-masterbarang"]').on('change', function() {
+        masterBarangTable.ajax.reload();
+    });
     }
 
 function showBarangTotalModal() {

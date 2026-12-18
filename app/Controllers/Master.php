@@ -92,6 +92,15 @@ class Master extends BaseController
 			->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')
 			->join('stok_gudang stok_retur', 'stok_retur.ID_BARANG = master_barang.ID_BARANG AND stok_retur.ID_GUDANG = 2', 'left')
 			->orderBy('master_barang.ID_BARANG', 'DESC');
+
+		$stockFilter = $this->request->getGet('filter_stok');
+		if (!is_string($stockFilter)) {
+			$stockFilter = $this->request->getPost('filter_stok');
+		}
+		if ($stockFilter === 'positive') {
+			$viewdata->where('master_barang.STOK >', 0);
+		}
+
 		return DataTable::of($viewdata)->edit('STOK', function ($row) {
 			$stock = (int) $row->STOK;
 			$returnStock = (int) $row->STOK_RETUR;
@@ -101,7 +110,7 @@ class Master extends BaseController
 		})->add('aksi', function ($row) {
 			$itemId = rawurlencode((string) $row->ID_BARANG);
 			return '<a href="/master/edit_barang?id=' . $itemId . '" class="edit-barang"><button class="btn btn-warning btn-sm ti-pencil-alt " type="button" onclick="edit_barang()"></button></a> ' .
-				'<a href="/kartu-stok?barang=' . $itemId . '" title="Riwayat kartu stok" aria-label="Riwayat kartu stok"><button class="btn btn-info btn-sm ti-time" type="button" title="Riwayat kartu stok" aria-label="Riwayat kartu stok"></button></a>';
+				'<a href="/kartu-stok?barang=' . $itemId . '" target="_blank" rel="noopener noreferrer" title="Riwayat kartu stok" aria-label="Riwayat kartu stok"><button class="btn btn-info btn-sm ti-time" type="button" title="Riwayat kartu stok" aria-label="Riwayat kartu stok"></button></a>';
 		})->add('delete', function ($row) {
 			return '<a href="/master/delete?id=' . $row->ID_BARANG . '" class="delete-barang"><button class="btn btn-danger btn-sm ti-trash " type="button" onclick="delete_barang()"></button></a>';
 		})->toJson(true);

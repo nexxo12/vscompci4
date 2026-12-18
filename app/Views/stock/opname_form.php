@@ -69,18 +69,9 @@
                                         <div class="alert alert-info">
                                             Isi stok fisik untuk setiap barang. Stok sistem akan dikunci sebagai snapshot dan diperiksa ulang saat persetujuan.
                                         </div>
-                                        <div class="form-row align-items-end">
-                                            <div class="form-group col-md-8">
-                                                <label for="search-opname-item">Cari Barang</label>
-                                                <input id="search-opname-item" class="form-control" type="search" placeholder="Kode atau nama barang">
-                                            </div>
-                                            <div class="form-group col-md-4">
-                                                <button id="btn-sync-opname-items" class="btn btn-outline-primary" type="button">
-                                                    <i class="mdi mdi-sync"></i> Sinkronkan Daftar Barang
-                                                </button>
-                                            </div>
+                                        <div class="form-group">
+                                            <input id="search-opname-item" class="form-control" type="search" placeholder="Cari kode atau nama barang">
                                         </div>
-                                        <div id="opname-sync-status" class="alert" role="status" style="display: none;"></div>
                                         <div class="table-responsive">
                                             <table class="table table-bordered table-striped" id="opname-items">
                                                 <thead>
@@ -152,99 +143,6 @@
                 var term = $(this).val().toLowerCase();
                 $('#opname-items tbody tr').each(function() {
                     $(this).toggle($(this).text().toLowerCase().indexOf(term) !== -1);
-                });
-            });
-            $('#btn-sync-opname-items').on('click', function() {
-                var $button = $(this);
-                var $status = $('#opname-sync-status');
-                var preserved = Object.create(null);
-
-                $('#opname-items tbody [data-field="stok-fisik"]').each(function() {
-                    var $physical = $(this);
-                    var itemId = $physical.attr('data-id-barang');
-                    var $row = $physical.closest('tr');
-                    preserved[itemId] = {
-                        stok_fisik: $physical.val(),
-                        alasan: $row.find('[data-field="alasan"]').val()
-                    };
-                });
-
-                $button.prop('disabled', true);
-                $status.hide().removeClass('alert-success alert-danger').text('');
-                $.ajax({
-                    url: '/stock-opname/barang',
-                    type: 'GET',
-                    dataType: 'json',
-                    data: { gudang: $('#opname-warehouse').val() }
-                }).done(function(response) {
-                    if (!response || response.status !== 'success' || !Array.isArray(response.items)) {
-                        $status.addClass('alert-danger').text('Format data sinkronisasi tidak valid.').show();
-                        return;
-                    }
-
-                    var $rows = $();
-                    var validItems = true;
-                    $.each(response.items, function(_, item) {
-                        if (!item || typeof item.ID_BARANG !== 'string') {
-                            validItems = false;
-                            return false;
-                        }
-
-                        var itemId = item.ID_BARANG;
-                        var previous = Object.prototype.hasOwnProperty.call(preserved, itemId)
-                            ? preserved[itemId]
-                            : null;
-                        var $row = $('<tr>');
-                        $row.append($('<td>').text(itemId));
-                        $row.append($('<td>').text(item.NAMA_BARANG || ''));
-                        $row.append($('<td>', { class: 'text-right' }).text(Number(item.STOK_SISTEM || 0)));
-
-                        var $physicalCell = $('<td>');
-                        $physicalCell.append($('<input>', {
-                            class: 'form-control',
-                            type: 'number',
-                            min: 0,
-                            step: 1,
-                            'data-field': 'stok-fisik',
-                            'data-id-barang': itemId,
-                            value: previous ? previous.stok_fisik : Number(item.STOK_SISTEM || 0)
-                        }));
-                        $row.append($physicalCell);
-                        $row.append($('<td>').text(item.SATUAN || ''));
-
-                        var $reasonCell = $('<td>');
-                        $reasonCell.append($('<input>', {
-                            class: 'form-control',
-                            type: 'text',
-                            maxlength: 255,
-                            'data-field': 'alasan',
-                            placeholder: 'Alasan jika ada selisih',
-                            value: previous ? previous.alasan : ''
-                        }));
-                        $row.append($reasonCell);
-                        $rows = $rows.add($row);
-                    });
-
-                    if (!validItems) {
-                        $status.addClass('alert-danger').text('Ada data barang tidak valid; daftar tidak diubah.').show();
-                        return;
-                    }
-
-                    $('#opname-items tbody').empty().append($rows);
-                    var term = $('#search-opname-item').val().toLowerCase();
-                    $('#opname-items tbody tr').each(function() {
-                        $(this).toggle($(this).text().toLowerCase().indexOf(term) !== -1);
-                    });
-                    $status.addClass('alert-success')
-                        .text((response.message || 'Daftar barang disinkronkan.') + ' Total barang: ' + response.items.length + '.')
-                        .show();
-                }).fail(function(xhr) {
-                    var response = xhr.responseJSON || {};
-                    $status.addClass('alert-danger')
-                        .text(response.message || 'Daftar barang gagal disinkronkan.')
-                        .show();
-                }).always(function() {
-                    $button.prop('disabled', false);
                 });
             });
             $('#opname-warehouse').on('change', function() {

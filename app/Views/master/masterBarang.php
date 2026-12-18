@@ -167,6 +167,19 @@ $masterIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
                             <div class="col-lg-12">
                                 <div class="card m-b-30">
                                     <div class="card-body">
+                                        <div class="form-row align-items-end mb-3">
+                                            <div class="form-group col-md-3 mb-0">
+                                                <label class="d-block">Filter Stok</label>
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input" type="radio" name="filter-stok-masterbarang" id="filter-stok-semua" value="" checked>
+                                                    <label class="form-check-label" for="filter-stok-semua">Semua barang</label>
+                                                </div>
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input" type="radio" name="filter-stok-masterbarang" id="filter-stok-positive" value="positive">
+                                                    <label class="form-check-label" for="filter-stok-positive">Stok &gt; 0</label>
+                                                </div>
+                                            </div>
+                                        </div>
                                         <div class="table-responsive">
                                             <table class="table table-bordered table-striped" id="tbl-masterbarang">
                                                 <thead>

@@ -39,7 +39,6 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/kartu-stok', 'KartuStok::index');
 	$routes->get('/stock-opname', 'KartuStok::opname');
 	$routes->get('/stock-opname/buat', 'KartuStok::createOpname');
-	$routes->get('/stock-opname/barang', 'KartuStok::syncOpnameItems');
 	$routes->post('/stock-opname/simpan', 'KartuStok::saveOpname');
 	$routes->get('/stock-opname/(:num)', 'KartuStok::detailOpname/$1');
 	$routes->post('/stock-opname/(:num)/approve', 'KartuStok::approveOpname/$1');

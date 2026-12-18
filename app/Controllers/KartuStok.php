@@ -134,63 +134,6 @@ class KartuStok extends BaseController
         ]);
     }
 
-    public function syncOpnameItems()
-    {
-        if (!$this->request->isAJAX()) {
-            return $this->response->setStatusCode(403)->setJSON([
-                'status' => 'error',
-                'message' => 'Permintaan AJAX diperlukan.',
-            ]);
-        }
-
-        $warehouseValue = $this->request->getGet('gudang');
-        $warehouseId = is_scalar($warehouseValue)
-            ? filter_var($warehouseValue, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
-            : false;
-        if ($warehouseId === false) {
-            return $this->response->setStatusCode(422)->setJSON([
-                'status' => 'error',
-                'message' => 'Gudang yang dipilih tidak valid.',
-            ]);
-        }
-
-        $db = \Config\Database::connect();
-        $warehouse = $db->table('master_gudang')
-            ->where('ID_GUDANG', (int) $warehouseId)
-            ->where('STATUS_AKTIF', 1)
-            ->get()
-            ->getRowArray();
-        if (!$warehouse) {
-            return $this->response->setStatusCode(422)->setJSON([
-                'status' => 'error',
-                'message' => 'Gudang tidak ditemukan atau tidak aktif.',
-            ]);
-        }
-
-        $items = $db->table('master_barang mb')
-            ->select('mb.ID_BARANG, mb.NAMA_BARANG, mb.SATUAN, COALESCE(sg.STOK, 0) AS STOK_SISTEM', false)
-            ->join(
-                'stok_gudang sg',
-                'sg.ID_BARANG = mb.ID_BARANG AND sg.ID_GUDANG = ' . $db->escape((int) $warehouseId),
-                'left',
-                false
-            )
-            ->orderBy('mb.NAMA_BARANG', 'ASC')
-            ->get()
-            ->getResultArray();
-
-        foreach ($items as &$item) {
-            $item['ID_BARANG'] = (string) $item['ID_BARANG'];
-        }
-        unset($item);
-
-        return $this->response->setJSON([
-            'status' => 'success',
-            'message' => 'Daftar barang berhasil disinkronkan.',
-            'items' => $items,
-        ]);
-    }
-
     public function saveOpname()
     {
         $dateValue = $this->request->getPost('tanggal_opname');

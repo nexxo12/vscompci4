@@ -19,7 +19,8 @@
 <script src="/assets/js/waves.js"></script>
 <script src="/assets/js/jquery.nicescroll.js"></script>
 <script src="/assets/js/jquery.scrollTo.min.js"></script>
-<script src="/assets/js/masterbarang.js"></script>
+<?php $masterBarangJsPath = FCPATH . 'assets/js/masterbarang.js'; ?>
+<script src="/assets/js/masterbarang.js?v=<?= is_file($masterBarangJsPath) ? (int) filemtime($masterBarangJsPath) : 1; ?>"></script>
 <script src="/assets/js/mastergudang.js"></script>
 <script src="/assets/js/returnservice.js"></script>
 <script src="/assets/js/suratjalan.js"></script>
