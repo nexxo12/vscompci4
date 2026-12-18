@@ -19,6 +19,18 @@
  * @var float $dashboardMonthlyRevenue
  * @var float $dashboardEstimatedTax
  */
+$dashboardIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
+if ($dashboardIsKasir) {
+    $dashboardNowWib = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
+    $dashboardHour = (int) $dashboardNowWib->format('G');
+    $dashboardGreeting = $dashboardHour >= 4 && $dashboardHour < 11
+        ? 'Selamat Pagi'
+        : ($dashboardHour < 15 && $dashboardHour >= 11
+            ? 'Selamat Siang'
+            : ($dashboardHour < 19 && $dashboardHour >= 15 ? 'Selamat Sore' : 'Selamat Malam'));
+    $dashboardDate = $dashboardNowWib->format('d-m-Y');
+    $dashboardName = (string) session()->get('NAMA_LOGIN');
+}
 ?>
 <!DOCTYPE html>
 <html>

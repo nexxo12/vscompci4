@@ -17,20 +17,9 @@ class Home extends BaseController
 	public function index()
 	{
 		if (strtolower(trim((string) session()->get('LEVEL'))) === 'kasir') {
-			$nowWib = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta'));
-			$hour = (int) $nowWib->format('G');
-			$greeting = $hour >= 4 && $hour < 11
-				? 'Selamat Pagi'
-				: ($hour < 15 && $hour >= 11
-					? 'Selamat Siang'
-					: ($hour < 19 && $hour >= 15 ? 'Selamat Sore' : 'Selamat Malam'));
-
 			return view('index', [
 				'tittle' => 'Dashboard - VSKomputer',
 				'dashboardIsKasir' => true,
-				'dashboardGreeting' => $greeting,
-				'dashboardDate' => $nowWib->format('d-m-Y'),
-				'dashboardName' => (string) session()->get('NAMA_LOGIN'),
 			]);
 		}
 
