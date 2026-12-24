@@ -114,6 +114,10 @@ class UserManagement extends BaseController
             return redirect()->to('/user/setting')->withInput();
         }
 
+        log_aktivitas('user', 'CREATE', (string) $nextLoginId, 'Menambahkan user', null, [
+            'ID_LOGIN' => $nextLoginId, 'USERNAME' => $username, 'NAMA_LOGIN' => $name,
+            'ALAMAT_LOGIN' => $address, 'LEVEL' => $level,
+        ]);
         session()->setFlashdata('success', 'User berhasil ditambahkan.');
         return redirect()->to('/user/setting');
     }
@@ -136,7 +140,12 @@ class UserManagement extends BaseController
         }
 
         $db = \Config\Database::connect();
-        if ($db->table('login')->where('ID_LOGIN', $id)->countAllResults() === 0) {
+        $oldData = $db->table('login')
+            ->select('ID_LOGIN, USERNAME, NAMA_LOGIN, ALAMAT_LOGIN, LEVEL')
+            ->where('ID_LOGIN', $id)
+            ->get()
+            ->getRowArray();
+        if ($oldData === null) {
             session()->setFlashdata('error', 'User tidak ditemukan.');
             return redirect()->to('/user/setting');
         }
@@ -147,6 +156,7 @@ class UserManagement extends BaseController
             return redirect()->to('/user/setting');
         }
 
+        log_aktivitas('user', 'DELETE', (string) $id, 'Menghapus user', $oldData, null);
         session()->setFlashdata('success', 'User berhasil dihapus.');
         return redirect()->to('/user/setting');
     }
@@ -178,6 +188,11 @@ class UserManagement extends BaseController
         }
 
         $db = \Config\Database::connect();
+        $oldData = $db->table('login')
+            ->select('ID_LOGIN, USERNAME, NAMA_LOGIN, ALAMAT_LOGIN, LEVEL')
+            ->where('ID_LOGIN', $id)
+            ->get()
+            ->getRowArray();
         $userExists = $db->table('login')
             ->where('ID_LOGIN', $id)
             ->countAllResults();
@@ -211,6 +226,10 @@ class UserManagement extends BaseController
             return redirect()->to('/user/setting');
         }
 
+        log_aktivitas('user', 'UPDATE', (string) $id, 'Mengubah data user', $oldData, [
+            'ID_LOGIN' => $id, 'USERNAME' => $username, 'NAMA_LOGIN' => $name,
+            'ALAMAT_LOGIN' => $address, 'LEVEL' => $level,
+        ]);
         if ($id === (int) session()->get('ID_LOGIN')) {
             session()->set([
                 'USERNAME' => $username,

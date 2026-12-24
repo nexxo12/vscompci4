@@ -39,6 +39,11 @@ class Auth extends BaseController
                     'LEVEL' => $user['LEVEL'],
                     'isLoggedIn' => true
                 ]);
+                log_aktivitas('auth', 'LOGIN', (string) $user['ID_LOGIN'], 'User berhasil login', null, [
+                    'ID_LOGIN' => $user['ID_LOGIN'],
+                    'USERNAME' => $user['USERNAME'],
+                    'LEVEL' => strtolower(trim((string) $user['LEVEL'])),
+                ]);
                 return redirect()->to('/');
             } else {
                 $session->setFlashdata('error', 'Password salah.');
@@ -55,6 +60,7 @@ class Auth extends BaseController
 
     public function logout()
     {
+        log_aktivitas('auth', 'LOGOUT', is_scalar(session()->get('ID_LOGIN')) ? (string) session()->get('ID_LOGIN') : null, 'User logout');
         session()->destroy();
         return redirect()->to('/login');
     }

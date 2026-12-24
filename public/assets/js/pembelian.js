@@ -5,6 +5,16 @@ $(document).ready(function() {
   showPembelianbyMonth();
 });
 
+function updateInventarisPurchaseUI() {
+  var supplierJenis = $('#id_supp option:selected').data('jenis') || 'DAGANG';
+  var kategoriBarang = ($('#barang_buy option:selected').data('kategori') || '').toString().trim().toLowerCase();
+  var isInventaris = supplierJenis === 'ASET_INVENTARIS' || /inventaris|aset|asset/.test(kategoriBarang);
+  $('#banner-aset-inventaris').toggle(isInventaris);
+  $('#section-aset-inventaris').toggle(isInventaris);
+}
+
+$(document).on('change', '#id_supp, #barang_buy', updateInventarisPurchaseUI);
+
 var isKasirPurchase = $('#tbl-total-pembelian-by-month').data('role') === 'kasir';
 
 function refreshid_Pembelian() {
@@ -31,6 +41,7 @@ $("#save-pembelian").click(function(e){
         url: '/Transaksi/savePembelian',
         data: formData,
         dataType: "JSON",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
         success: function(result) {
             console.log(result);
             if (result.status == 'success') {
@@ -63,7 +74,7 @@ function showBarangPembelian() {
             select.append('<option value="">-- Pilih Barang --</option>');
             $.each(result, function(index, item) {
                 // console.log(item);
-                select.append('<option value="' + item.ID_BARANG + '">' + item.NAMA_BARANG + '</option>');
+                select.append('<option value="' + item.ID_BARANG + '" data-kategori="' + $('<div>').text(item.KATEGORI || '').html() + '">' + item.NAMA_BARANG + '</option>');
             });
         },
         error: function(xhr, ajaxOptions, thrownError) {
@@ -83,8 +94,9 @@ function showBuySupplier() {
             select.empty();
             select.append('<option value="">-- Pilih Supplier --</option>');
             $.each(result, function(index, item) {
-                select.append('<option value="' + item.ID_SUPP + '">' + item.NAMA + '</option>');
+                select.append('<option value="' + item.ID_SUPP + '" data-jenis="' + (item.JENIS_SUPPLIER || 'DAGANG') + '">' + item.NAMA + '</option>');
             });
+            updateInventarisPurchaseUI();
         },
         error: function(xhr, ajaxOptions, thrownError) {
             alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError);

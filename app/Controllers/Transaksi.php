@@ -64,7 +64,58 @@ class Transaksi extends BaseController
 
 		if ($this->request->isAJAX()) {
 			$idpembelian = $this->request->getVar('id');
-			$this->pembelian->delete($idpembelian);
+			$oldData = $this->pembelian->find($idpembelian);
+			if ($oldData && function_exists('is_periode_locked') && is_periode_locked((string) ($oldData['TGL_BELI'] ?? ''))) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message((string) $oldData['TGL_BELI'])]);
+			}
+			if (!$oldData) {
+				return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'message' => 'Data pembelian tidak ditemukan.']);
+			}
+
+			$db = \Config\Database::connect();
+			$db->transStart();
+			$destination = (int) ($oldData['ID_GUDANG_TUJUAN'] ?? 1);
+			if ($destination === 3) {
+				$disposed = $db->table('aset_inventaris')
+					->where('ID_BELI', $idpembelian)
+					->where('STATUS_ASET', 'DISPOSED')
+					->countAllResults();
+				if ($disposed > 0) {
+					$db->transRollback();
+					return $this->response->setStatusCode(409)->setJSON([
+						'status' => 'error',
+						'message' => 'Pembelian aset tidak dapat dihapus karena ada unit yang sudah disposed.',
+					]);
+				}
+				$idBarang = (string) $oldData['ID_BARANG'];
+				$qty = (int) ($oldData['JUMLAH'] ?? 0);
+				$stockRow = $db->table('stok_gudang')->select('STOK')->where('ID_BARANG', $idBarang)->where('ID_GUDANG', 3)->get()->getRowArray();
+				$stockBefore = (int) ($stockRow['STOK'] ?? 0);
+				$stockAfter = max(0, $stockBefore - $qty);
+				$db->table('stok_gudang')->where('ID_BARANG', $idBarang)->where('ID_GUDANG', 3)->update(['STOK' => $stockAfter]);
+				$db->table('kartu_stok')->insert([
+					'ID_BARANG' => $idBarang,
+					'ID_GUDANG' => 3,
+					'JENIS_MUTASI' => 'KOREKSI',
+					'REF_NO' => (string) $idpembelian,
+					'STOK_AWAL' => $stockBefore,
+					'QTY_MASUK' => 0,
+					'QTY_KELUAR' => $qty,
+					'STOK_AKHIR' => $stockAfter,
+					'HARGA_MODAL' => (float) ($oldData['HARGA_BELI'] ?? 0),
+					'KETERANGAN' => 'Rollback pembelian aset inventaris',
+					'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
+				]);
+				$db->table('aset_inventaris')->where('ID_BELI', $idpembelian)->where('ID_BARANG', $idBarang)->delete();
+			}
+
+			if (!$this->pembelian->delete($idpembelian) || !$db->transComplete() || $db->transStatus() === false) {
+				$db->transRollback();
+				return $this->response->setStatusCode(500)->setJSON(['status' => 'error', 'message' => 'Penghapusan pembelian gagal.']);
+			}
+			if (function_exists('log_aktivitas')) {
+				log_aktivitas('pembelian', 'DELETE', (string) $idpembelian, 'Menghapus transaksi pembelian', $oldData, null);
+			}
 			$result = ['status' => 'success', 'message' => 'Data Pembelian Berhasil Dihapus'];
 			return json_encode($result);
 		}
@@ -82,9 +133,61 @@ class Transaksi extends BaseController
 	public function getBarangPembelian()
 	{
 		if ($this->request->isAJAX()) {
-			$result = $this->masterbarang->ShowBarang();
+			$db = \Config\Database::connect();
+			$result = $db->table('master_barang mb')
+				->select('mb.ID_BARANG, mb.NAMA_BARANG, k.KATEGORI')
+				->join('kategori k', 'k.ID_KATEGORI = mb.ID_KATEGORI', 'left')
+				->orderBy('mb.NAMA_BARANG', 'ASC')
+				->get()
+				->getResultArray();
 			return json_encode($result);
 		}
+	}
+
+	public function getBarangPenjualan()
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses ditolak.']);
+		}
+
+		$result = \Config\Database::connect()->table('master_barang mb')
+			->select('mb.ID_BARANG, mb.NAMA_BARANG')
+			->where('NOT ' . barang_aset_murni_condition('mb'), null, false)
+			->orderBy('mb.NAMA_BARANG', 'ASC')
+			->get()
+			->getResultArray();
+
+		return $this->response->setJSON($result);
+	}
+
+	public function cekBarangPenjualan()
+	{
+		if (!$this->request->isAJAX()) {
+			return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses ditolak.']);
+		}
+
+		$idBarang = $this->request->getGet('id');
+		if (!is_scalar($idBarang) || trim((string) $idBarang) === '') {
+			return $this->response->setStatusCode(422)->setJSON(['status' => 'error', 'message' => 'Kode barang tidak valid.']);
+		}
+
+		$idBarang = trim((string) $idBarang);
+		$barang = \Config\Database::connect()->table('master_barang')
+			->select('ID_BARANG, NAMA_BARANG')
+			->where('ID_BARANG', $idBarang)
+			->get()
+			->getRowArray();
+		if (!$barang) {
+			return $this->response->setStatusCode(404)->setJSON(['status' => 'error', 'message' => 'Barang tidak ditemukan.']);
+		}
+		if (is_barang_aset_murni($idBarang)) {
+			return $this->response->setStatusCode(400)->setJSON([
+				'status' => 'error',
+				'message' => 'Barang ini termasuk Aset/Inventaris PT (Gudang Inventaris) dan tidak dapat dijual.'
+			]);
+		}
+
+		return $this->response->setJSON(['status' => 'success', 'barang' => $barang]);
 	}
 
 	public function showpembelianMonth()
@@ -157,6 +260,13 @@ class Transaksi extends BaseController
 		}
 
 		$idBarang = trim($idBarang);
+		$tanggalPembelian = $this->request->getVar('tanggal_input');
+		if (is_string($tanggalPembelian) && function_exists('is_periode_locked') && is_periode_locked($tanggalPembelian)) {
+			return $this->response->setStatusCode(409)->setJSON([
+				'status' => 'error',
+				'message' => get_lock_message($tanggalPembelian),
+			]);
+		}
 		$db = \Config\Database::connect();
 		if (!$db->transBegin()) {
 			return $this->response->setStatusCode(500)->setJSON([
@@ -167,7 +277,10 @@ class Transaksi extends BaseController
 
 		try {
 			$masterBarang = $db->query(
-				'SELECT STOK, HARGA_BELI_MASTER FROM master_barang WHERE ID_BARANG = ? FOR UPDATE',
+				'SELECT mb.STOK, mb.HARGA_BELI_MASTER, mb.G_TOTAL, k.KATEGORI, mb.NAMA_BARANG
+				 FROM master_barang mb
+				 LEFT JOIN kategori k ON k.ID_KATEGORI = mb.ID_KATEGORI
+				 WHERE mb.ID_BARANG = ? FOR UPDATE',
 				[$idBarang]
 			)->getRowArray();
 
@@ -204,10 +317,33 @@ class Transaksi extends BaseController
 				: $hargaBeli;
 			$stokBaru = (int) $stokLama + (int) $jumlah;
 
+			$idSupplierValue = $this->request->getVar('id_supp');
+			$idSupplier = is_numeric($idSupplierValue) ? (int) $idSupplierValue : 0;
+			if ($idSupplier <= 0) {
+				$db->transRollback();
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Supplier pembelian tidak valid.'
+				]);
+			}
+			$supplierRow = $db->table('supplier')->select('JENIS_SUPPLIER')->where('ID_SUPP', $idSupplier)->get()->getRowArray();
+			if (!$supplierRow) {
+				$db->transRollback();
+				return $this->response->setStatusCode(404)->setJSON([
+					'status' => 'error',
+					'message' => 'Supplier pembelian tidak ditemukan.'
+				]);
+			}
+			$jenisSupplier = strtoupper(trim((string) $supplierRow['JENIS_SUPPLIER']));
+			$kategoriBarang = strtolower(trim((string) ($masterBarang['KATEGORI'] ?? '')));
+			$isKategoriAset = preg_match('/inventaris|aset|asset/', $kategoriBarang) === 1;
+			$idGudangTujuan = ($jenisSupplier === 'ASET_INVENTARIS' || $isKategoriAset) ? 3 : 1;
+
 			$inserted = $this->pembelian->insert([
 				'ID_BELI' => trim($idPembelian),
-				'ID_SUPP' => $this->request->getVar('id_supp'),
+				'ID_SUPP' => $idSupplier,
 				'ID_BARANG' => $idBarang,
+				'ID_GUDANG_TUJUAN' => $idGudangTujuan,
 				'ID_LOGIN' => $this->request->getVar('idlogin'),
 				'JUMLAH' => $jumlah,
 				'NamaSUPP' => $this->request->getVar('nama_supp'),
@@ -223,46 +359,159 @@ class Transaksi extends BaseController
 				throw new \RuntimeException('Gagal menyimpan transaksi pembelian.');
 			}
 
-			if (!$db->table('master_barang')->where('ID_BARANG', $idBarang)->update([
-				'STOK' => (int) $stokBaru,
-				'HARGA_BELI_MASTER' => (float) $hargaBeliMaster,
-				'G_TOTAL' => (float) ((float) $hargaBeliMaster * (int) $stokBaru)
-			]) || $db->transStatus() === false) {
-				throw new \RuntimeException('Gagal memperbarui harga beli master barang.');
-			}
+			if ($idGudangTujuan === 3) {
+				$inventoryStockRow = $db->query(
+					'SELECT STOK FROM stok_gudang WHERE ID_BARANG=? AND ID_GUDANG=3 FOR UPDATE',
+					[$idBarang]
+				)->getRowArray();
+				$inventoryStockBefore = (int) ($inventoryStockRow['STOK'] ?? 0);
+				$inventoryStockAfter = $inventoryStockBefore + (int) $jumlah;
+				$db->query(
+					'INSERT INTO stok_gudang (ID_BARANG,ID_GUDANG,STOK) VALUES (?,3,?) ON DUPLICATE KEY UPDATE STOK=VALUES(STOK)',
+					[$idBarang, $inventoryStockAfter]
+				);
+				if (!$db->table('kartu_stok')->insert([
+					'ID_BARANG' => $idBarang,
+					'ID_GUDANG' => 3,
+					'JENIS_MUTASI' => 'PEMBELIAN',
+					'REF_NO' => trim($idPembelian),
+					'STOK_AWAL' => $inventoryStockBefore,
+					'QTY_MASUK' => (int) $jumlah,
+					'QTY_KELUAR' => 0,
+					'STOK_AKHIR' => $inventoryStockAfter,
+					'HARGA_MODAL' => (float) $hargaBeli,
+					'KETERANGAN' => 'Pembelian aset/inventaris',
+					'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
+				])) {
+					throw new \RuntimeException('Gagal mencatat pembelian aset ke kartu stok.');
+				}
 
-			$db->query(
-				'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK) VALUES (?, 1, ?) ' .
-				'ON DUPLICATE KEY UPDATE STOK = VALUES(STOK)',
-				[$idBarang, (int) $stokBaru]
-			);
-			if ($db->transStatus() === false) {
-				throw new \RuntimeException('Gagal menyinkronkan stok gudang utama.');
-			}
+				$mainTradeState = $db->query(
+					"SELECT
+						COALESCE((
+							SELECT SUM(sg_main.STOK)
+							FROM stok_gudang sg_main
+							WHERE sg_main.ID_BARANG = ? AND sg_main.ID_GUDANG = 1
+						), 0) AS STOK_UTAMA,
+						EXISTS (
+							SELECT 1
+							FROM pembelian_barang pb_main
+							LEFT JOIN supplier s_main ON s_main.ID_SUPP = pb_main.ID_SUPP
+							WHERE pb_main.ID_BARANG = ?
+							  AND pb_main.ID_GUDANG_TUJUAN = 1
+							  AND UPPER(TRIM(COALESCE(s_main.JENIS_SUPPLIER, ''))) <> 'ASET_INVENTARIS'
+						) AS ADA_PEMBELIAN_DAGANG",
+					[$idBarang, $idBarang]
+				)->getRowArray();
+				$hasMainTradeStock = (float) ($mainTradeState['STOK_UTAMA'] ?? 0) > 0
+					|| (int) ($mainTradeState['ADA_PEMBELIAN_DAGANG'] ?? 0) === 1;
+				if (!$db->table('master_barang')->where('ID_BARANG', $idBarang)->update([
+					'STOK' => $hasMainTradeStock ? (int) $stokLama : 0,
+					'G_TOTAL' => $hasMainTradeStock && is_numeric($masterBarang['G_TOTAL'] ?? null)
+						? (float) $masterBarang['G_TOTAL']
+						: 0,
+				]) || $db->transStatus() === false) {
+					throw new \RuntimeException('Gagal mencegah stok aset masuk ke valuasi master barang.');
+				}
 
-			if (!$db->table('kartu_stok')->insert([
-				'ID_BARANG' => $idBarang,
-				'ID_GUDANG' => 1,
-				'JENIS_MUTASI' => 'PEMBELIAN',
-				'REF_NO' => trim($idPembelian),
-				'STOK_AWAL' => (int) $stokLama,
-				'QTY_MASUK' => (int) $jumlah,
-				'QTY_KELUAR' => 0,
-				'STOK_AKHIR' => (int) $stokBaru,
-				'HARGA_MODAL' => (float) $hargaBeli,
-				'KETERANGAN' => 'Pembelian barang',
-				'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
-			]) || $db->transStatus() === false) {
-				throw new \RuntimeException('Gagal mencatat pembelian ke kartu stok.');
+				$prefix = 'AST-' . date('Ym', strtotime((string) $tanggalPembelian));
+				$sequenceRow = $db->query(
+					"SELECT COALESCE(MAX(CAST(SUBSTRING(KODE_ASET, -3) AS UNSIGNED)),0) AS max_seq
+					 FROM aset_inventaris WHERE KODE_ASET LIKE ?",
+					[$prefix . '-%']
+				)->getRowArray();
+				$nextSequence = (int) ($sequenceRow['max_seq'] ?? 0);
+				$serialInput = trim((string) $this->request->getVar('serial_number'));
+				$masaManfaat = is_numeric($this->request->getVar('masa_manfaat_bulan'))
+					? max(0, (int) $this->request->getVar('masa_manfaat_bulan')) : 48;
+				$residuValue = is_numeric($this->request->getVar('nilai_residu'))
+					? (float) $this->request->getVar('nilai_residu') : 0.0;
+				for ($unit = 1; $unit <= (int) $jumlah; $unit++) {
+					$nextSequence++;
+					$assetCode = $prefix . '-' . str_pad((string) $nextSequence, 3, '0', STR_PAD_LEFT);
+					if (!$db->table('aset_inventaris')->insert([
+						'KODE_ASET' => $assetCode,
+						'ID_BARANG' => $idBarang,
+						'ID_BELI' => trim($idPembelian),
+						'ID_SUPP' => $idSupplier,
+						'ID_GUDANG' => 3,
+						'NAMA_ASET' => (string) ($masterBarang['NAMA_BARANG'] ?? $idBarang),
+						'KATEGORI_ASET' => trim((string) $this->request->getVar('kategori_aset')) ?: (trim((string) ($masterBarang['KATEGORI'] ?? '')) ?: null),
+						'SERIAL_NUMBER' => ($jumlah === 1 && $serialInput !== '') ? $serialInput : null,
+						'TGL_PEROLEHAN' => (string) $tanggalPembelian,
+						'HARGA_PEROLEHAN' => (float) $hargaBeli,
+						'SUMBER_ASET' => 'PEMBELIAN',
+						'MASA_MANFAAT_BULAN' => $masaManfaat,
+						'NILAI_RESIDU' => max(0.0, $residuValue),
+						'LOKASI_PENEMPATAN' => trim((string) $this->request->getVar('lokasi_penempatan')) ?: null,
+						'PIC_PENGGUNA' => trim((string) $this->request->getVar('pic_pengguna')) ?: null,
+						'KONDISI' => 'BAIK',
+						'STATUS_ASET' => 'AKTIF',
+						'TGL_GARANSI' => trim((string) $this->request->getVar('garansi_buy')) ?: null,
+						'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
+					])) {
+						throw new \RuntimeException('Gagal membuat register aset inventaris.');
+					}
+				}
+				if (function_exists('log_aktivitas')) {
+					log_aktivitas('inventaris', 'CREATE', trim($idPembelian), 'Mendaftarkan aset dari pembelian', null, [
+						'ID_BARANG' => $idBarang,
+						'JUMLAH' => $jumlah,
+						'ID_GUDANG' => 3,
+					]);
+				}
+			} else {
+				if (!$db->table('master_barang')->where('ID_BARANG', $idBarang)->update([
+					'STOK' => (int) $stokBaru,
+					'HARGA_BELI_MASTER' => (float) $hargaBeliMaster,
+					'G_TOTAL' => (float) ((float) $hargaBeliMaster * (int) $stokBaru)
+				]) || $db->transStatus() === false) {
+					throw new \RuntimeException('Gagal memperbarui harga beli master barang.');
+				}
+
+				$db->query(
+					'INSERT INTO stok_gudang (ID_BARANG, ID_GUDANG, STOK) VALUES (?, 1, ?) ' .
+						'ON DUPLICATE KEY UPDATE STOK = VALUES(STOK)',
+					[$idBarang, (int) $stokBaru]
+				);
+				if ($db->transStatus() === false) {
+					throw new \RuntimeException('Gagal menyinkronkan stok gudang utama.');
+				}
+
+				if (!$db->table('kartu_stok')->insert([
+					'ID_BARANG' => $idBarang,
+					'ID_GUDANG' => 1,
+					'JENIS_MUTASI' => 'PEMBELIAN',
+					'REF_NO' => trim($idPembelian),
+					'STOK_AWAL' => (int) $stokLama,
+					'QTY_MASUK' => (int) $jumlah,
+					'QTY_KELUAR' => 0,
+					'STOK_AKHIR' => (int) $stokBaru,
+					'HARGA_MODAL' => (float) $hargaBeli,
+					'KETERANGAN' => 'Pembelian barang',
+					'ID_LOGIN' => is_scalar(session('ID_LOGIN')) ? (int) session('ID_LOGIN') : null,
+				]) || $db->transStatus() === false) {
+					throw new \RuntimeException('Gagal mencatat pembelian ke kartu stok.');
+				}
 			}
 
 			if (!$db->transCommit()) {
 				throw new \RuntimeException('Gagal mengonfirmasi transaksi pembelian.');
 			}
 
+			if (function_exists('log_aktivitas')) {
+				log_aktivitas('pembelian', 'CREATE', trim($idPembelian), 'Menambahkan transaksi pembelian', null, [
+					'ID_BARANG' => $idBarang,
+					'JUMLAH' => $jumlah,
+					'HARGA_BELI' => $hargaBeli,
+					'TGL_BELI' => $tanggalPembelian,
+				]);
+			}
 			return $this->response->setJSON([
 				'status' => 'success',
-				'message' => 'Data Pembelian Berhasil Ditambahkan'
+				'message' => $idGudangTujuan === 3
+					? 'Data Pembelian Berhasil Ditambahkan. Inventaris: ' . (int) $jumlah . ' Unit'
+					: 'Data Pembelian Berhasil Ditambahkan'
 			]);
 		} catch (\Throwable $e) {
 			$db->transRollback();
@@ -278,6 +527,38 @@ class Transaksi extends BaseController
 	}
 	//  END CONTROLLER PEMBELIAN======================================
 
+	private function firstBarangAsetMurni(array $items): ?array
+	{
+		foreach ($items as $item) {
+			$idBarang = is_array($item) ? ($item['ID_BARANG'] ?? null) : null;
+			if (!is_scalar($idBarang) || !is_barang_aset_murni($idBarang)) {
+				continue;
+			}
+
+			$idBarang = trim((string) $idBarang);
+			$namaBarang = is_array($item) ? trim((string) ($item['NAMA_BARANG'] ?? '')) : '';
+			if ($namaBarang === '') {
+				$barang = \Config\Database::connect()->table('master_barang')
+					->select('NAMA_BARANG')
+					->where('ID_BARANG', $idBarang)
+					->get()
+					->getRowArray();
+				$namaBarang = trim((string) ($barang['NAMA_BARANG'] ?? ''));
+			}
+
+			return ['ID_BARANG' => $idBarang, 'NAMA_BARANG' => $namaBarang];
+		}
+
+		return null;
+	}
+
+	private function pesanBarangAsetMurni(array $barang, string $aksi): string
+	{
+		$idBarang = (string) ($barang['ID_BARANG'] ?? '');
+		$namaBarang = trim((string) ($barang['NAMA_BARANG'] ?? '')) ?: $idBarang;
+		return 'Barang ' . $namaBarang . ' (' . $idBarang . ') termasuk Aset/Inventaris PT (Gudang Inventaris) dan tidak dapat ' . $aksi . '.';
+	}
+
 	// CONTROLLER PAGE PENJUALAN===================================
 	public function penjualan()
 	{
@@ -292,7 +573,31 @@ class Transaksi extends BaseController
 
 	public function showstok()
 	{
-		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, NAMA_BARANG, STOK, master_barang.SATUAN, HARGA_BELI_MASTER')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->orderBy('master_barang.ID_BARANG', 'DESC');
+		/** @var \CodeIgniter\Database\BaseConnection $db */
+		$db = \Config\Database::connect();
+		$asetCondition = barang_aset_murni_condition('master_barang');
+		$inventoryIdMatch = barang_id_match_expression('master_barang', 'sg_inventory');
+		$barangPenjualan = $db->table('master_barang')
+			->select('master_barang.ID_BARANG')
+			->select('NAMA_BARANG')
+			->select('CASE WHEN ' . $asetCondition . ' THEN 0 ELSE COALESCE(master_barang.STOK, 0) END AS STOK', false)
+			->select('master_barang.SATUAN')
+			->select('HARGA_BELI_MASTER')
+			->select(
+				'(SELECT COALESCE(SUM(sg_inventory.STOK), 0) FROM stok_gudang sg_inventory WHERE ' .
+					$inventoryIdMatch . ' AND sg_inventory.ID_GUDANG = 3) AS STOK_INVENTARIS',
+				false
+			);
+		/** @var \CodeIgniter\Database\BaseBuilder $viewdata */
+		$viewdata = $db->table(',')->from([], true);
+		$viewdata->fromSubquery($barangPenjualan, 'barang_penjualan')
+			->select('barang_penjualan.ID_BARANG')
+			->select('barang_penjualan.NAMA_BARANG')
+			->select('barang_penjualan.STOK')
+			->select('barang_penjualan.SATUAN')
+			->select('barang_penjualan.HARGA_BELI_MASTER')
+			->select('barang_penjualan.STOK_INVENTARIS')
+			->orderBy('barang_penjualan.ID_BARANG', 'DESC');
 		return DataTable::of($viewdata)->add('add', function ($row) {
 			return '<a href="/transaksi/addbarang?id=' . $row->ID_BARANG . '" class="addbrg-fromlist"><button class="btn btn-primary btn-sm fa fa-plus" type="button" onclick="addbrgfromlist()"></button></a>';
 		})->toJson(true);
@@ -301,6 +606,12 @@ class Transaksi extends BaseController
 	public function addbarang()
 	{
 		$idbarang = $this->request->getVar('id');
+		if (is_barang_aset_murni($idbarang)) {
+			return $this->response->setStatusCode(403)->setJSON([
+				'status' => 'error',
+				'message' => 'Barang ini termasuk Aset/Inventaris PT (Gudang Inventaris) dan tidak dapat dijual.'
+			]);
+		}
 		$result = $this->masterbarang->showbarangbyid($idbarang);
 		return json_encode($result);
 	}
@@ -308,8 +619,14 @@ class Transaksi extends BaseController
 
 	public function printnota($inv) //FUNCTICON DI ROUTE
 	{
-		// $invnota = $this->request->getVar('inv');
 		$nota_inv = $this->penjualanID->GetListNota($inv);
+		$blockedItem = $this->firstBarangAsetMurni($nota_inv);
+		if ($blockedItem) {
+			return $this->response->setStatusCode(400)->setJSON([
+				'status' => 'error',
+				'message' => $this->pesanBarangAsetMurni($blockedItem, 'dicetak sebagai invoice penjualan')
+			]);
+		}
 		$sum_qty = $this->penjualanID->JumlahQTY($inv);
 		$sum_subtotal = $this->penjualanID->JumlahSubtotal($inv);
 		$sum_totalharga = $this->penjualanID->JumlahTotalHarga($inv);
@@ -406,17 +723,40 @@ class Transaksi extends BaseController
 	public function InserttoinvPJ()
 	{
 		if ($this->request->isAJAX()) {
-			$this->inv_pj->insert([
-				'id_inv' => $this->request->getVar('id'),
-				'TGL_TRX' => $this->request->getVar('tanggal'),
+			$invoice = $this->request->getVar('id');
+			$cartItems = $this->list_pj->select('ID_BARANG')->findAll();
+			$blockedItem = $this->firstBarangAsetMurni($cartItems);
+			if ($blockedItem) {
+				return $this->response->setStatusCode(400)->setJSON([
+					'status' => 'error',
+					'message' => $this->pesanBarangAsetMurni($blockedItem, 'diproses pada penjualan') . ' Hapus dari keranjang.'
+				]);
+			}
+
+			$tanggal = $this->request->getVar('tanggal');
+			if (is_string($tanggal) && is_periode_locked($tanggal)) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message($tanggal)]);
+			}
+			$data = [
+				'id_inv' => $invoice,
+				'TGL_TRX' => $tanggal,
 				'BARANG' => $this->request->getVar('typecustomer'),
 				'GRAND_TOTAL' => $this->request->getVar('grandtotal'),
 				'inv_ol' => $this->request->getVar('keterangan'),
 				'modal' => $this->request->getVar('summodal'),
 				'INV_JATUH_TEMPO' => $this->request->getVar('jatem')
-			]);
+			];
+			if ($this->inv_pj->insert($data, false) === false) {
+				return $this->response->setStatusCode(500)->setJSON([
+					'status' => 'error',
+					'message' => 'Invoice penjualan gagal disimpan.'
+				]);
+			}
+			log_aktivitas('penjualan', 'CREATE', is_scalar($data['id_inv']) ? (string) $data['id_inv'] : null, 'Membuat invoice penjualan', null, $data);
+			return $this->response->setJSON(['status' => 'success']);
 		}
-		return json_encode(['status' => 'success']);
+
+		return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses ditolak.']);
 	}
 
 	public function GetNamaCustomer()
@@ -432,10 +772,22 @@ class Transaksi extends BaseController
 	public function addcart()
 	{
 		if ($this->request->isAJAX()) {
-			$this->list_pj->insert([
+			$idBarang = $this->request->getVar('idbarang');
+			if (is_barang_aset_murni($idBarang)) {
+				return $this->response->setStatusCode(400)->setJSON([
+					'status' => 'error',
+					'message' => 'Barang ini termasuk Aset/Inventaris PT (Gudang Inventaris) dan tidak dapat dijual.'
+				]);
+			}
+
+			$tanggal = $this->request->getVar('tanggal');
+			if (is_string($tanggal) && is_periode_locked($tanggal)) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message($tanggal)]);
+			}
+			$data = [
 				'ID_PENJUALAN' => $this->request->getVar('idpenjualan'),
 				'INV_PENJUALAN' => $this->request->getVar('invoice'),
-				'ID_BARANG' => $this->request->getVar('idbarang'),
+				'ID_BARANG' => $idBarang,
 				'ID_PELANGGAN' => $this->request->getVar('typecustomer'),
 				'ID_LOGIN' => $this->request->getVar('idkasir'),
 				'TANGGAL_TRANSAKSI' => $this->request->getVar('tanggal'),
@@ -452,16 +804,33 @@ class Transaksi extends BaseController
 				'TOTAL_HARGA' => $this->request->getVar('harga') * $this->request->getVar('qty') - $this->request->getVar('input-diskon'),
 				'TOTAL_NETT' => $this->request->getVar('harga') * $this->request->getVar('qty') - $this->request->getVar('input-dp') - $this->request->getVar('input-diskon'),
 				'LABA' => $this->request->getVar('harga') * $this->request->getVar('qty') - $this->request->getVar('input-diskon') - $this->request->getVar('modalbarang') * $this->request->getVar('qty')
-
-			]);
-			// return redirect()->to('index');
+			];
+			if ($this->list_pj->insert($data, false) === false) {
+				return $this->response->setStatusCode(500)->setJSON([
+					'status' => 'error',
+					'message' => 'Barang gagal ditambahkan ke keranjang penjualan.'
+				]);
+			}
+			log_aktivitas('penjualan', 'CREATE', (string) ($data['INV_PENJUALAN'] ?? ''), 'Menambahkan item ke keranjang penjualan', null, $data);
+			return $this->response->setJSON(['status' => 'success']);
 		}
+
+		return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses ditolak.']);
 	}
 
 	public function ClearListPenjualan()
 	{
 		if ($this->request->isAJAX()) {
+			$items = $this->list_pj->findAll();
+			foreach ($items as $item) {
+				if (is_periode_locked((string) ($item['TANGGAL_TRANSAKSI'] ?? ''))) {
+					return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message((string) $item['TANGGAL_TRANSAKSI'])]);
+				}
+			}
 			$result = $this->list_pj->ClearListPenjualan();
+			if ($result) {
+				log_aktivitas('penjualan', 'DELETE', null, 'Menghapus seluruh item keranjang penjualan', $items, null);
+			}
 			return json_encode($result);
 		}
 	}
@@ -469,18 +838,32 @@ class Transaksi extends BaseController
 	public function deletecart()
 	{
 		$id = $this->request->getVar('id');
+		$oldData = $this->list_pj->find($id);
+		if ($oldData && is_periode_locked((string) ($oldData['TANGGAL_TRANSAKSI'] ?? ''))) {
+			return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message((string) $oldData['TANGGAL_TRANSAKSI'])]);
+		}
 		$result = $this->list_pj->deletelist($id);
+		if ($result) {
+			log_aktivitas('penjualan', 'DELETE', (string) $id, 'Menghapus item keranjang penjualan', $oldData, null);
+		}
 		return json_encode($result);
 	}
 
 	public function delete_barang()
 	{
 		$id = $this->request->getVar('id');
+		$oldData = $this->penjualanID->find($id);
+		if ($oldData && is_periode_locked((string) ($oldData['TANGGAL_TRANSAKSI'] ?? ''))) {
+			return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message((string) $oldData['TANGGAL_TRANSAKSI'])]);
+		}
 		$result = [
 			'delete' => $this->penjualanID->deletelist($id),
 			'delete_garansi' => $this->garansi->delete_garansi($id),
 			'delete_list' => $this->list_pj->deletelist($id)
 		];
+		if ($oldData) {
+			log_aktivitas('penjualan', 'DELETE', (string) $id, 'Menghapus item transaksi penjualan', $oldData, null);
+		}
 		return json_encode($result);
 	}
 	//  END CONTROLLER PENJUALAN======================================
@@ -793,6 +1176,13 @@ class Transaksi extends BaseController
 				'message' => 'Barang untuk invoice tersebut tidak ditemukan.'
 			]);
 		}
+		$blockedItem = $this->firstBarangAsetMurni($items);
+		if ($blockedItem) {
+			return $this->response->setStatusCode(400)->setJSON([
+				'status' => 'error',
+				'message' => $this->pesanBarangAsetMurni($blockedItem, 'dimasukkan ke surat jalan')
+			]);
+		}
 
 		return $this->response->setJSON($items);
 	}
@@ -906,6 +1296,13 @@ class Transaksi extends BaseController
 						'message' => 'Barang pada invoice ' . $invoiceId . ' tidak ditemukan.'
 					]);
 				}
+				$blockedItem = $this->firstBarangAsetMurni([$saleItem]);
+				if ($blockedItem) {
+					return $this->response->setStatusCode(400)->setJSON([
+						'status' => 'error',
+						'message' => $this->pesanBarangAsetMurni($blockedItem, 'dimasukkan ke surat jalan')
+					]);
+				}
 				$barang = trim((string) ($saleItem['NAMA_BARANG'] ?? ''));
 				$qty = filter_var($saleItem['JUMLAH_BELI'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 			} else {
@@ -1014,6 +1411,21 @@ class Transaksi extends BaseController
 		if ($suratjalan === []) {
 			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
 		}
+		$checkedInvoices = [];
+		foreach ($suratjalan as $row) {
+			$invoice = trim((string) ($row['SURAT_INVOICE'] ?? ''));
+			if ($invoice === '' || isset($checkedInvoices[$invoice])) {
+				continue;
+			}
+			$checkedInvoices[$invoice] = true;
+			$blockedItem = $this->firstBarangAsetMurni($this->penjualanID->itemsInvoiceSuratJalan($invoice));
+			if ($blockedItem) {
+				return $this->response->setStatusCode(400)->setJSON([
+					'status' => 'error',
+					'message' => $this->pesanBarangAsetMurni($blockedItem, 'dicetak pada surat jalan')
+				]);
+			}
+		}
 
 		return view('/transaksi/print_surat_jalan_pengiriman', [
 			'tittle' => 'Print Surat Jalan ' . $no,
@@ -1117,9 +1529,44 @@ class Transaksi extends BaseController
 	public function cetak_proforma()
 	{
 		$json = $this->request->getPost('data_proforma_json');
-		$data['proforma'] = json_decode($json, true);
+		$proforma = is_string($json) ? json_decode($json, true) : null;
+		if (!is_array($proforma) || !isset($proforma['items']) || !is_array($proforma['items'])) {
+			return $this->response->setStatusCode(422)->setJSON([
+				'status' => 'error',
+				'message' => 'Data proforma tidak valid.'
+			]);
+		}
 
-		return view('/transaksi/print_proforma', $data);
+		$db = \Config\Database::connect();
+		foreach ($proforma['items'] as &$item) {
+			if (!is_array($item) || !is_scalar($item['id_barang'] ?? null)) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Ada item proforma lama yang tidak memiliki kode barang. Hapus lalu tambahkan kembali item tersebut.'
+				]);
+			}
+
+			$idBarang = trim((string) $item['id_barang']);
+			$barang = $db->table('master_barang')->select('ID_BARANG, NAMA_BARANG')->where('ID_BARANG', $idBarang)->get()->getRowArray();
+			if (!$barang) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status' => 'error',
+					'message' => 'Barang proforma tidak ditemukan: ' . $idBarang . '.'
+				]);
+			}
+			if (is_barang_aset_murni($idBarang)) {
+				return $this->response->setStatusCode(400)->setJSON([
+					'status' => 'error',
+					'message' => $this->pesanBarangAsetMurni($barang, 'dicantumkan pada proforma penjualan')
+				]);
+			}
+
+			$item['id_barang'] = $idBarang;
+			$item['nama_barang'] = (string) $barang['NAMA_BARANG'];
+		}
+		unset($item);
+
+		return view('/transaksi/print_proforma', ['proforma' => $proforma]);
 	}
 	// END CONTROLLER PROFORMA INVOICE===================================
 }

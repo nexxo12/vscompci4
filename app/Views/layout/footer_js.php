@@ -78,6 +78,27 @@
 
 <!-- Sweet-Alert  -->
 <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    (function () {
+        var nativeAlert = window.alert.bind(window);
+        window.alert = function (message) {
+            var text = message === null || typeof message === 'undefined' ? '' : String(message);
+            if (!window.Swal || typeof window.Swal.fire !== 'function') {
+                nativeAlert(text);
+                return;
+            }
+
+            var isError = /error|gagal|tidak valid|tidak dapat|tidak ditemukan|ditolak|failed|invalid|denied|not found|exception/i.test(text);
+            var isSuccess = /berhasil|sukses|success|ditambahkan|disimpan|updated/i.test(text);
+            var isWarning = /wajib|harus|harap|pastikan|lengkapi|pilih|belum/i.test(text);
+            window.Swal.fire({
+                icon: isError ? 'error' : (isSuccess ? 'success' : (isWarning ? 'warning' : 'info')),
+                title: isError ? 'Gagal' : (isSuccess ? 'Berhasil' : (isWarning ? 'Perhatian' : 'Informasi')),
+                text: text
+            });
+        };
+    })();
+</script>
 
 <!-- Plugins Init js -->
 <script src="/assets/pages/form-advanced.js"></script>

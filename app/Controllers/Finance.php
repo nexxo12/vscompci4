@@ -459,6 +459,14 @@ class Finance extends BaseController
 		if ($this->request->isAJAX()) {
 			$invoice = $this->request->getVar('invoice');
 			$tgl_trx = $this->request->getVar('tangal-laporan-edit');
+			$oldData = $this->inv_pj->find($invoice);
+			if (
+				($oldData && is_periode_locked((string) ($oldData['TGL_TRX'] ?? '')))
+				|| (is_string($tgl_trx) && is_periode_locked($tgl_trx))
+			) {
+				$lockedDate = $oldData['TGL_TRX'] ?? $tgl_trx;
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message((string) $lockedDate)]);
+			}
 			$tgl_tempo = $this->request->getVar('jatuh-tempo-laporan-edit');
 			$status_text = 'Pencairan Dana Pending';
 			if (!empty($tgl_trx) && !empty($tgl_tempo)) {
@@ -492,7 +500,9 @@ class Finance extends BaseController
 				'INV_STATUS' => $status_text
 			];
 			// var_dump($data);
-			$this->inv_pj->update($invoice, $data);
+			if ($this->inv_pj->update($invoice, $data)) {
+				log_aktivitas('penjualan', 'UPDATE', is_scalar($invoice) ? (string) $invoice : null, 'Mengubah data invoice penjualan', $oldData, $data);
+			}
 			return $this->response->setJSON(['success' => true]);
 		}
 	}
@@ -535,7 +545,7 @@ class Finance extends BaseController
 
 	public function viewdata_masterbarang_edit_laporan_penjualan()
 	{
-		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, NAMA_BARANG, STOK, master_barang.SATUAN')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->orderBy('master_barang.ID_BARANG', 'DESC');
+		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, NAMA_BARANG, STOK, master_barang.SATUAN')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)->orderBy('master_barang.ID_BARANG', 'DESC');
 		return DataTable::of($viewdata)->add('add', function ($row) {
 			return '<a href="/transaksi/addbarang?id=' . $row->ID_BARANG . '" class="add-listbarang-laporan-pj"><button class="btn btn-primary btn-sm fa fa-plus" type="button" onclick="addbrgfromlist_edit_laporan_pj()"></button></a>';
 		})->toJson(true);
@@ -548,9 +558,16 @@ class Finance extends BaseController
 			return redirect()->to('/');
 		}
 
+		$oldData = $this->inv_pj->find($id);
+		if ($oldData && is_periode_locked((string) ($oldData['TGL_TRX'] ?? ''))) {
+			return redirect()->to('/laporan/penjualan')->with('error', get_lock_message((string) $oldData['TGL_TRX']));
+		}
 		$this->inv_pj->delete($id);
 		$this->penjualanID->where('INV_PENJUALAN', $id)->delete();
 		$this->garansi->where('INV_PENJUALAN', $id)->delete();
+		if ($oldData) {
+			log_aktivitas('penjualan', 'DELETE', (string) $id, 'Menghapus invoice penjualan', $oldData, null);
+		}
 		return redirect()->to('/laporan/penjualan');
 		// $id = $this->request->getVar('id');
 		// $hapus = $this->pembelian->deletebuy($id);
@@ -577,6 +594,10 @@ class Finance extends BaseController
 		$pengeluaran = ($jenis_transaksi == 'pengeluaran') ? $this->request->getVar('pengeluaran-buku-kas') : 0;
 
 		if ($this->request->isAJAX()) {
+			$tanggal = $this->request->getVar('tgl-buku-kas');
+			if (is_string($tanggal) && is_periode_locked($tanggal)) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message($tanggal)]);
+			}
 			$data = [
 				'ID_LOGIN' => $this->request->getVar('id-login-buku-kas'),
 				'TANGGAL_KAS' => $this->request->getVar('tgl-buku-kas'),
@@ -585,7 +606,9 @@ class Finance extends BaseController
 				'PEMASUKAN_KAS' => $pemasukan,
 				'PENGELUARAN_KAS' => $pengeluaran,
 			];
-			$this->bukukas->insert($data);
+			if ($this->bukukas->insert($data)) {
+				log_aktivitas('buku_kas', 'CREATE', null, 'Menambahkan transaksi buku kas', null, $data);
+			}
 			return json_encode(['status' => 'success', 'message' => 'Data Buku Kas Berhasil Ditambahkan']);
 		}
 	}
@@ -661,9 +684,10 @@ class Finance extends BaseController
 	{
 		$startDate = $this->request->getGet('start_date');
 		$endDate = $this->request->getGet('end_date');
+		$jenisPembelian = $this->request->getGet('jenis_pembelian');
 
 		return $this->response->setJSON(
-			$this->pembelian->ringkasanPembayaran($startDate, $endDate)
+			$this->pembelian->ringkasanPembayaran($startDate, $endDate, $jenisPembelian)
 		);
 	}
 
@@ -680,10 +704,17 @@ class Finance extends BaseController
 			$startDate = $request->getGet('start_date');
 			$endDate = $request->getGet('end_date');
 			$paymentStatus = $request->getGet('payment_status');
+			$jenisPembelian = $request->getGet('jenis_pembelian');
 
 			if (!empty($startDate) && !empty($endDate)) {
 				$builder->where('TGL_BELI >=', $startDate)
 					->where('TGL_BELI <=', $endDate);
+			}
+
+			if ($jenisPembelian === 'dagang') {
+				$builder->where('COALESCE(pembelian_barang.ID_GUDANG_TUJUAN,1)', 1);
+			} elseif ($jenisPembelian === 'inventaris') {
+				$builder->where('pembelian_barang.ID_GUDANG_TUJUAN', 3);
 			}
 
 			if (in_array($paymentStatus, ['belum_lunas', 'overdue'], true)) {
@@ -725,13 +756,19 @@ class Finance extends BaseController
 	{
 		if ($this->request->isAJAX()) {
 			$idpembelian = $this->request->getVar('input-id-pembelian');
+			$oldData = $this->pembelian->find($idpembelian);
+			if ($oldData && is_periode_locked((string) ($oldData['TGL_BELI'] ?? ''))) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message((string) $oldData['TGL_BELI'])]);
+			}
 			$data = [
 				// 'ID_BELI' => $this->request->getVar('input-id-pembelian'),
 				'BUY_PAYMENT' => $this->request->getVar('buy-payment'),
 				'BUY_TGL_TEMPO' => $this->request->getVar('tgl-tempo-edit'),
 				'BUY_TGL_PELUNASAN' => $this->request->getVar('tgl-pelunasan-edit')
 			];
-			$this->pembelian->update($idpembelian, $data);
+			if ($this->pembelian->update($idpembelian, $data)) {
+				log_aktivitas('pembelian', 'UPDATE', is_scalar($idpembelian) ? (string) $idpembelian : null, 'Mengubah pembayaran transaksi pembelian', $oldData, $data);
+			}
 			$result = ['status' => 'success'];
 			return json_encode($result);
 		}

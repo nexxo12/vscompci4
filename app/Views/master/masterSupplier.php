@@ -93,6 +93,13 @@
                                                 <label for="no_hp">No. HP / Telepon</label>
                                                 <input type="text" class="form-control" name="no_hp" id="no_hp" maxlength="15" placeholder="Contoh: 08123456789">
                                             </div>
+                                            <div class="form-group">
+                                                <label for="jenis_supplier">Jenis Supplier</label>
+                                                <select class="form-control" name="jenis_supplier" id="jenis_supplier">
+                                                    <option value="DAGANG">DAGANG - Supplier Barang Dagang</option>
+                                                    <option value="ASET_INVENTARIS">ASET_INVENTARIS - Supplier Aset / Inventaris</option>
+                                                </select>
+                                            </div>
 
                                             <div class="text-right mt-4">
                                                 <button type="reset" class="btn btn-secondary waves-effect mr-1">Reset</button>
@@ -160,6 +167,13 @@
                                             <div class="form-group">
                                                 <label for="edit_no_hp">No. HP / Telepon</label>
                                                 <input type="text" class="form-control" name="edit_no_hp" id="edit_no_hp" maxlength="15">
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="edit_jenis_supplier">Jenis Supplier</label>
+                                                <select class="form-control" name="edit_jenis_supplier" id="edit_jenis_supplier">
+                                                    <option value="DAGANG">DAGANG - Supplier Barang Dagang</option>
+                                                    <option value="ASET_INVENTARIS">ASET_INVENTARIS - Supplier Aset / Inventaris</option>
+                                                </select>
                                             </div>
                                         </div>
                                         <div class="modal-footer">

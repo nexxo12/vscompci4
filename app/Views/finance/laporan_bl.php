@@ -78,6 +78,13 @@
                             </div>
 
                             <div class="col-md-4">
+                                <select id="jenis_pembelian" class="form-control">
+                                    <option value="">Semua Jenis Pembelian</option>
+                                    <option value="dagang">Barang Dagang (Gudang Utama)</option>
+                                    <option value="inventaris">Aset / Inventaris (Gudang Inventaris)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
                                 <button id="btn-filter" class="btn btn-primary mdi mdi-filter"></button>
                                 <button id="btn-reset" class="btn btn-secondary mdi mdi-refresh"></button>
                             </div>

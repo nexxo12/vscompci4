@@ -96,7 +96,7 @@ $(document).ready(function() {
 
                         if (refreshAuto && !isLocked) {
                             $('#piutang_usaha').val(res.auto.piutang_usaha);
-                            $('#persediaan_barang').val(res.auto.persediaan_barang);
+                            $('#persediaan_barang').val(res.auto.persediaan_barang);$('#aset_tetap').val(res.auto.aset_tetap);$('#akumulasi_penyusutan').val(res.auto.akumulasi_penyusutan);
                             $('#utang_usaha').val(res.auto.utang_usaha);
                             $('#utang_pemegang_saham').val(res.auto.utang_pemegang_saham);
                             $('#modal_disetor').val(res.auto.modal_disetor);
@@ -114,7 +114,7 @@ $(document).ready(function() {
                         $('#utang_pemegang_saham').val(res.auto.utang_pemegang_saham);
 
                         $('#piutang_usaha').val(res.auto.piutang_usaha);
-                        $('#persediaan_barang').val(res.auto.persediaan_barang);
+                        $('#persediaan_barang').val(res.auto.persediaan_barang);$('#aset_tetap').val(res.auto.aset_tetap);$('#akumulasi_penyusutan').val(res.auto.akumulasi_penyusutan);
                         $('#utang_usaha').val(res.auto.utang_usaha);
                         $('#modal_disetor').val(res.auto.modal_disetor);
                         $('#laba_ditahan').val(res.auto.laba_ditahan);

@@ -50,12 +50,18 @@ class Penggajian extends BaseController
         }
 
         $period = sprintf('%04d-%02d-01', $tahun, $bulan);
+        if (is_periode_locked($period)) {
+            return $this->jsonError(get_lock_message($period), 409);
+        }
         $generated = $this->gaji->generateForPeriod($period);
         if ($generated === false) {
             log_message('error', 'Gagal membuat data gaji untuk periode ' . $period);
             return $this->jsonError('Data gaji gagal dibuat. Silakan coba kembali.', 500);
         }
 
+        if ($generated > 0) {
+            log_aktivitas('gaji', 'CREATE', $period, 'Membuat data gaji periode ' . $period, null, ['jumlah' => $generated]);
+        }
         return $this->response->setJSON([
             'status' => 'success',
             'message' => $generated . ' data gaji berhasil dibuat.',
@@ -91,6 +97,9 @@ class Penggajian extends BaseController
         $record = $this->gaji->find($id);
         if ($record === null) {
             return $this->jsonError('Data gaji tidak ditemukan.', 404);
+        }
+        if (is_periode_locked((string) ($record['periode_gaji'] ?? ''))) {
+            return $this->jsonError(get_lock_message((string) $record['periode_gaji']), 409);
         }
         if ($record['payment_gaji'] !== null) {
             return $this->jsonError('Gaji yang sudah lunas tidak dapat diedit.', 409);
@@ -129,6 +138,7 @@ class Penggajian extends BaseController
             return $this->jsonError('Perubahan gaji gagal disimpan.', 500);
         }
 
+        log_aktivitas('gaji', 'UPDATE', (string) $id, 'Mengubah data gaji', $record, array_merge($record, $data));
         return $this->jsonSuccess('Perubahan gaji berhasil disimpan.', ['total_gaji' => $data['total_gaji']]);
     }
 
@@ -137,6 +147,9 @@ class Penggajian extends BaseController
         $paymentDate = (string) $this->request->getPost('payment_gaji');
         if (!$this->isValidDate($paymentDate)) {
             return $this->jsonError('Tanggal pembayaran tidak valid.', 422);
+        }
+        if (is_periode_locked($paymentDate)) {
+            return $this->jsonError(get_lock_message($paymentDate), 409);
         }
 
         $db = \Config\Database::connect();
@@ -151,6 +164,10 @@ class Penggajian extends BaseController
         if ($record === null) {
             $db->transRollback();
             return $this->jsonError('Data gaji tidak ditemukan.', 404);
+        }
+        if (is_periode_locked((string) ($record['periode_gaji'] ?? ''))) {
+            $db->transRollback();
+            return $this->jsonError(get_lock_message((string) $record['periode_gaji']), 409);
         }
         if ($record['payment_gaji'] !== null) {
             $db->transRollback();
@@ -192,6 +209,9 @@ class Penggajian extends BaseController
             return $this->jsonError('Pembayaran gagal disimpan.', 500);
         }
 
+        log_aktivitas('gaji', 'UPDATE', (string) $id, 'Mencatat pembayaran gaji', $record, [
+            'payment_gaji' => $paymentDate, 'nomor_surat' => $nomorSurat,
+        ]);
         return $this->jsonSuccess('Pembayaran gaji berhasil dicatat.', [
             'payment_gaji' => $paymentDate,
             'nomor_surat' => $nomorSurat,
@@ -204,6 +224,9 @@ class Penggajian extends BaseController
         if ($record === null) {
             return $this->jsonError('Data gaji tidak ditemukan.', 404);
         }
+        if (is_periode_locked((string) ($record['periode_gaji'] ?? ''))) {
+            return $this->jsonError(get_lock_message((string) $record['periode_gaji']), 409);
+        }
         if ($record['payment_gaji'] === null) {
             return $this->jsonError('Gaji ini belum dibayar.', 409);
         }
@@ -211,6 +234,7 @@ class Penggajian extends BaseController
             return $this->jsonError('Pembatalan pembayaran gagal.', 500);
         }
 
+        log_aktivitas('gaji', 'VOID', (string) $id, 'Membatalkan pembayaran gaji', $record, array_merge($record, ['payment_gaji' => null]));
         return $this->jsonSuccess('Pembayaran gaji berhasil dibatalkan.');
     }
 
@@ -220,6 +244,9 @@ class Penggajian extends BaseController
         if ($record === null) {
             return $this->jsonError('Data gaji tidak ditemukan.', 404);
         }
+        if (is_periode_locked((string) ($record['periode_gaji'] ?? ''))) {
+            return $this->jsonError(get_lock_message((string) $record['periode_gaji']), 409);
+        }
         if ($record['payment_gaji'] !== null) {
             return $this->jsonError('Gaji yang sudah lunas tidak dapat dihapus.', 409);
         }
@@ -227,6 +254,7 @@ class Penggajian extends BaseController
             return $this->jsonError('Data gaji gagal dihapus.', 500);
         }
 
+        log_aktivitas('gaji', 'DELETE', (string) $id, 'Menghapus data gaji', $record, null);
         return $this->jsonSuccess('Data gaji berhasil dihapus.');
     }
 

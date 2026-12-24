@@ -13,7 +13,8 @@ $(document).ready(function() {
             type: 'GET',
             data: {
                 start_date: $('#start_date').val(),
-                end_date: $('#end_date').val()
+                end_date: $('#end_date').val(),
+                jenis_pembelian: $('#jenis_pembelian').val()
             },
             dataType: 'json',
             success: function(response) {
@@ -42,6 +43,7 @@ $(document).ready(function() {
                     d.start_date = start;
                     d.end_date = end;
                     d.payment_status = paymentStatusFilter;
+                    d.jenis_pembelian = $('#jenis_pembelian').val();
 
                 // SOLUSI MUTLAK: Jika filter terisi, paksa parameter length kirim -1 ke CI4
                     if (start !== '' && end !== '') {
@@ -169,6 +171,7 @@ $(document).ready(function() {
         e.preventDefault();
         $('#start_date').val('');
         $('#end_date').val('');
+        $('#jenis_pembelian').val('');
         paymentStatusFilter = '';
         $('.btn-lihat-status').removeClass('active');
         table.ajax.reload();

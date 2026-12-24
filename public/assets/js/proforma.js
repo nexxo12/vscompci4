@@ -4,17 +4,19 @@ $(document).ready(function() {
         });
 
     $.ajax({
-    url: '/Transaksi/getBarangPembelian',
+    url: '/Transaksi/getBarangPenjualan',
     type: 'GET',    
     dataType: 'json',
+    headers: {
+        "X-Requested-With": "XMLHttpRequest"
+    },
         success: function(result) {
             // console.log(result);
             var select = $("#nama_barang");
             select.empty();
             select.append('<option value="">-- Pilih Barang --</option>');
             $.each(result, function(index, item) {
-                // console.log(item);
-                select.append('<option value="' + item.NAMA_BARANG + '">' + item.NAMA_BARANG + '</option>');
+                select.append('<option value="' + item.ID_BARANG + '">' + item.NAMA_BARANG + '</option>');
             });
         },
         error: function(xhr, ajaxOptions, thrownError) {
@@ -77,27 +79,44 @@ $(document).ready(function() {
     $('#form_proforma').on('submit', function(e) {
         e.preventDefault();
 
-        let namaBarang = $('#nama_barang').val().trim();
+        let idBarang   = $('#nama_barang').val();
+        let namaBarang = $('#nama_barang option:selected').text().trim();
         let qty        = parseInt($('#qty').val(), 10) || 0;
         let harga      = parseFloat($('#harga').val()) || 0;
 
-        if (!namaBarang || qty <= 0) {
+        if (!idBarang || !namaBarang || qty <= 0) {
             alert('Nama barang dan Qty wajib diisi dengan benar.');
             return;
         }
 
-        cartProforma.push({
-            nama_barang: namaBarang,
-            qty: qty,
-            harga: harga
+        $.ajax({
+            url: '/Transaksi/cekBarangPenjualan',
+            type: 'GET',
+            dataType: 'json',
+            headers: {
+                "X-Requested-With": "XMLHttpRequest"
+            },
+            data: { id: idBarang },
+            success: function(response) {
+                cartProforma.push({
+                    id_barang: response.barang.ID_BARANG,
+                    nama_barang: response.barang.NAMA_BARANG,
+                    qty: qty,
+                    harga: harga
+                });
+
+                $('#nama_barang').val('').focus();
+                $('#qty').val(1);
+                $('#harga').val(0);
+                simpanDanRenderCart();
+            },
+            error: function(xhr, ajaxOptions, thrownError) {
+                const message = xhr.responseJSON && xhr.responseJSON.message
+                    ? xhr.responseJSON.message
+                    : xhr.status + "\n" + xhr.responseText + "\n" + thrownError;
+                alert(message);
+            }
         });
-
-        // Reset hanya kolom barang agar siap input item berikutnya
-        $('#nama_barang').val('').focus();
-        $('#qty').val(1);
-        $('#harga').val(0);
-
-        simpanDanRenderCart();
     });
 
     // 2. Hapus satu baris item dari keranjang

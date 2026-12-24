@@ -37,17 +37,23 @@ class Masterbarang extends Model
 
     public function showModalBarangbyStok()
     {
-        return $this->selectSum('G_TOTAL')->where('STOK >', 0)->findAll();
+        return $this->selectSum('G_TOTAL')
+            ->where('STOK >', 0)
+            ->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)
+            ->findAll();
     }
 
     public function showBarangbyStok()
     {
-        return $this->select('*')->where('STOK >', 0)->findAll();
+        return $this->select('*')
+            ->where('STOK >', 0)
+            ->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)
+            ->findAll();
     }
 
     public function showJumlahisiTable()
     {
-        return $this->countAllResults();
+        return $this->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)->countAllResults();
     }
 
     // public function showbarangbyid($idbarang)

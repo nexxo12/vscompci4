@@ -126,7 +126,20 @@ function rupiah(nStr) {
                     data: 'ID_BARANG',
                 },
                 {
-                    data: 'NAMA_BARANG'
+                    data: 'NAMA_BARANG',
+                    render: function(data, type, row) {
+                        if (type !== 'display') {
+                            return data;
+                        }
+
+                        var namaBarang = $('<div>').text(data == null ? '' : String(data)).html();
+                        var stokInventaris = parseInt(row.STOK_INVENTARIS, 10) || 0;
+                        if (stokInventaris <= 0) {
+                            return namaBarang;
+                        }
+
+                        return namaBarang + ' <span class="badge badge-info ml-1">Inventaris: ' + stokInventaris + ' Unit</span>';
+                    }
                 },
                 {
                     data: 'STOK'
@@ -478,7 +491,16 @@ $(document).on('click', '.btn-toggle-hpp', function(e) {
                     grandtotal();
                 },
                 error: function(xhr, ajaxOptions, thrownError) { // Ketika ada error
-                    alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError); // Munculkan alert error
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : xhr.status + "\n" + xhr.responseText + "\n" + thrownError;
+                    if (xhr.status === 400) {
+                        Swal.fire({ title: 'Barang tidak dapat dijual', text: message, icon: 'error' });
+                        $('#idbarang, #namabarang').val('');
+                        $('#modalbarang').val('');
+                    } else {
+                        alert(message);
+                    }
                 },
                 afterSend: function() {
 
@@ -521,6 +543,10 @@ $(document).on('click', '.btn-toggle-hpp', function(e) {
             confirmButtonText: "Simpan & Print",
             denyButtonText: `Simpan`
         }).then((result) => {
+            if (!result.isConfirmed && !result.isDenied) {
+                return;
+            }
+
             //Script untuk save ke DB INV_Penjualan
             $.ajax({
                 type: 'GET',
@@ -537,60 +563,60 @@ $(document).on('click', '.btn-toggle-hpp', function(e) {
                     grandtotal: $("#sumtotal").val(),
                     summodal: $("#summodal").val(),
                 },
-                success: function(result) {
-                    // alert("Data berhasil disimpan!"); // Munculkan alert sukses
+                success: function(response) {
                     hapusDraftPenjualan();
+                    if (result.isConfirmed) {
+                        Swal.fire({
+                            title: "Data berhasil disimpan & nota siap di cetak!",
+                            icon: "success",
+                            confirmButtonText: '<i class="mdi mdi-printer"></i><a href="/transaksi/penjualan/print/' + $("#invoiceid").val() + '" target="_blank"><span style="color:white"> Print</span></a>',
+                        }).then(() => {
+                            $.ajax({
+                                type: "GET",
+                                url: '/Transaksi/ClearListPenjualan',
+                                headers: {
+                                    "X-Requested-With": "XMLHttpRequest"
+                                },
+                                dataType: "JSON",
+                                success: function() {
+                                    hapusDraftPenjualan();
+                                    location.reload();
+                                },
+                                error: function(xhr, ajaxOptions, thrownError) {
+                                    alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError);
+                                }
+                            });
+                        });
+                    } else {
+                        $.ajax({
+                            type: "GET",
+                            url: '/Transaksi/ClearListPenjualan',
+                            headers: {
+                                "X-Requested-With": "XMLHttpRequest"
+                            },
+                            dataType: "JSON",
+                            success: function() {
+                                Swal.fire("Data berhasil disimpan!", "", "success").then(() => {
+                                    location.reload();
+                                });
+                            },
+                            error: function(xhr, ajaxOptions, thrownError) {
+                                alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError);
+                            }
+                        });
+                    }
                 },
-                error: function(xhr, ajaxOptions, thrownError) { // Ketika ada error
-                    alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError); // Munculkan alert error
+                error: function(xhr, ajaxOptions, thrownError) {
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : xhr.status + "\n" + xhr.responseText + "\n" + thrownError;
+                    if (xhr.status === 400) {
+                        Swal.fire({ title: 'Penjualan dibatalkan', text: message, icon: 'error' });
+                    } else {
+                        alert(message);
+                    }
                 }
             });
-            //end Script
-
-            //TOMBOL SIMPAN DAN PRINT
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: "Data berhasil disimpan & nota siap di cetak!",
-                    icon: "success",
-                    confirmButtonText: '<i class="mdi mdi-printer"></i><a href="/transaksi/penjualan/print/' + $("#invoiceid").val() + '" target="_blank"><span style="color:white"> Print</span></a>',
-                }).then((oke) => {
-                    $.ajax({
-                        type: "GET",
-                        url: '/Transaksi/ClearListPenjualan',
-                        headers: {
-                            "X-Requested-With": "XMLHttpRequest"
-                        },
-                        dataType: "JSON",
-                        success: function() {
-                            hapusDraftPenjualan();
-                            location.reload();
-                        },
-                        error: function(xhr, ajaxOptions, thrownError) { // Ketika ada error
-                            alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError); // Munculkan alert error
-                        }
-                    })
-                });
-
-                //TOMBOL SIMPAN
-            } else if (result.isDenied) {
-                $.ajax({
-                    type: "GET",
-                    url: '/Transaksi/ClearListPenjualan',
-                    headers: {
-                        "X-Requested-With": "XMLHttpRequest"
-                    },
-                    dataType: "JSON",
-                    success: function() {
-                        Swal.fire("Data berhasil disimpan!", "", "success").then((oke) => {
-                            location.reload();
-                        });
-                    },
-                    error: function(xhr, ajaxOptions, thrownError) { // Ketika ada error
-                        alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError); // Munculkan alert error
-                    }
-                })
-
-            }
         });
 
     })

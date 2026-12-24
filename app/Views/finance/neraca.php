@@ -166,20 +166,20 @@
                                             <hr>
                                             <h6 class="text-uppercase text-muted font-weight-bold mb-2">2. Aset Tidak Lancar (Aset Tetap)</h6>
                                             <p class="small text-muted mb-3">
-                                                * Bangunan/kontrakan dan perangkat kerja PC masih atas nama pribadi direktur (pinjam pakai), sehingga aset tetap perusahaan dicatat Rp 0.
+                                                * Terisi otomatis dari arus kas kategori "Aktiva Tetap (ASET)" s/d tanggal cut-off. Akumulasi penyusutan dihitung garis lurus dari Register Aset Inventaris hasil pembelian. Bangunan/kontrakan dan PC milik pribadi direktur (pinjam pakai) tidak dicatat.
                                             </p>
 
                                             <div class="form-group row">
                                                 <label class="col-sm-6 col-form-label">Peralatan & Inventaris PT</label>
                                                 <div class="col-sm-6">
-                                                    <input type="number" step="any" class="form-control text-right input-aset" name="aset_tetap" id="aset_tetap" value="0">
+                                                    <input type="number" step="any" class="form-control text-right input-aset" name="aset_tetap" id="aset_tetap" value="<?= $auto['aset_tetap'] ?? 0 ?>">
                                                 </div>
                                             </div>
 
                                             <div class="form-group row">
                                                 <label class="col-sm-6 col-form-label">Akumulasi Penyusutan (-)</label>
                                                 <div class="col-sm-6">
-                                                    <input type="number" step="any" class="form-control text-right" name="akumulasi_penyusutan" id="akumulasi_penyusutan" value="0">
+                                                    <input type="number" step="any" class="form-control text-right" name="akumulasi_penyusutan" id="akumulasi_penyusutan" value="<?= $auto['akumulasi_penyusutan'] ?? 0 ?>">
                                                 </div>
                                             </div>
 

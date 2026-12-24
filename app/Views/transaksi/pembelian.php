@@ -153,6 +153,30 @@ $pembelianIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasi
                                                 <div class="col-sm-10">
                                                     <input class="form-control" type="date" name="pembelian-jatuh-tempo" id="pembelian-jatuh-tempo">
                                                 </div>
+                                                <div id="banner-aset-inventaris" class="alert alert-info" style="display:none;">
+                                                    Transaksi Aset/Inventaris: Stok akan otomatis masuk ke Gudang Inventaris (tidak menambah stok dagang jual) dan tercatat di Register Aset PT.
+                                                </div>
+                                                <div id="section-aset-inventaris" class="border rounded p-3 mb-3" style="display:none;">
+                                                    <h6 class="text-primary">Data Tambahan Aset / Inventaris</h6>
+                                                    <div class="form-row">
+                                                        <div class="form-group col-md-6">
+                                                            <label>Sub-Kategori Aset</label>
+                                                            <select class="form-control" name="kategori_aset">
+                                                                <option value="">-- Pilih --</option>
+                                                                <option>Elektronik &amp; IT</option>
+                                                                <option>Furnitur</option>
+                                                                <option>Alat Servis</option>
+                                                                <option>Peralatan Kantor</option>
+                                                                <option>Lainnya</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="form-group col-md-6"><label>Lokasi Penempatan</label><input class="form-control" type="text" name="lokasi_penempatan" placeholder="Ruang Kasir"></div>
+                                                        <div class="form-group col-md-6"><label>PIC / Penanggung Jawab</label><input class="form-control" type="text" name="pic_pengguna"></div>
+                                                        <div class="form-group col-md-3"><label>Masa Manfaat (Bulan)</label><input class="form-control" type="number" name="masa_manfaat_bulan" min="0" value="48"></div>
+                                                        <div class="form-group col-md-3"><label>Nilai Residu</label><input class="form-control" type="number" name="nilai_residu" min="0" step="1000" value="0"></div>
+                                                        <div class="form-group col-md-12"><label>Serial Number (jika qty 1)</label><input class="form-control" type="text" name="serial_number"></div>
+                                                    </div>
+                                                </div>
                                             </div>
 
                                             <div class="text-center">

@@ -76,7 +76,7 @@ class PenjualanModel extends Model
         return $this->table('penjualan')
             ->select(
                 'penjualan.ID_PENJUALAN, penjualan.INV_PENJUALAN, penjualan.JUMLAH_BELI, ' .
-                'master_barang.NAMA_BARANG'
+                'master_barang.ID_BARANG, master_barang.NAMA_BARANG'
             )
             ->join('master_barang', 'master_barang.ID_BARANG = penjualan.ID_BARANG')
             ->where('penjualan.INV_PENJUALAN', $invoice)

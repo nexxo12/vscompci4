@@ -11,7 +11,7 @@ class MasterGudang extends BaseController
         $db = \Config\Database::connect();
         $summary = [];
 
-        foreach ([1, 2] as $warehouseId) {
+        foreach ([1, 2, 3] as $warehouseId) {
             $summary[$warehouseId] = $db->table('stok_gudang sg')
                 ->select('COUNT(CASE WHEN sg.STOK > 0 THEN 1 END) AS TOTAL_SKU', false)
                 ->select('COALESCE(SUM(sg.STOK), 0) AS TOTAL_UNIT', false)
@@ -20,6 +20,36 @@ class MasterGudang extends BaseController
                 ->where('sg.ID_GUDANG', $warehouseId)
                 ->get()
                 ->getRowArray();
+        }
+        $summary[3] = $db->table('aset_inventaris ai')
+            ->select('COUNT(DISTINCT ai.ID_BARANG) AS TOTAL_SKU', false)
+            ->select('COALESCE(COUNT(CASE WHEN ai.STATUS_ASET="AKTIF" THEN 1 END),0) AS TOTAL_UNIT', false)
+            ->select('COALESCE(SUM(CASE WHEN ai.STATUS_ASET="AKTIF" THEN ai.HARGA_PEROLEHAN ELSE 0 END),0) AS TOTAL_VALUASI', false)
+            ->where('ai.ID_GUDANG', 3)
+            ->get()
+            ->getRowArray();
+        $summary[3]['TOTAL_NILAI_BUKU'] = 0.0;
+        $assetsForBook = $db->table('aset_inventaris')
+            ->select('HARGA_PEROLEHAN,TGL_PEROLEHAN,MASA_MANFAAT_BULAN,NILAI_RESIDU')
+            ->where('ID_GUDANG', 3)
+            ->where('STATUS_ASET', 'AKTIF')
+            ->get()
+            ->getResultArray();
+        $today = new \DateTimeImmutable(date('Y-m-d'));
+        foreach ($assetsForBook as $asset) {
+            $harga = (float) ($asset['HARGA_PEROLEHAN'] ?? 0);
+            $residu = (float) ($asset['NILAI_RESIDU'] ?? 0);
+            $masa = (int) ($asset['MASA_MANFAAT_BULAN'] ?? 0);
+            if ($masa <= 0 || $harga <= $residu) {
+                $summary[3]['TOTAL_NILAI_BUKU'] += $harga;
+                continue;
+            }
+            $perolehan = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $asset['TGL_PEROLEHAN']);
+            $bulan = $perolehan
+                ? max(0, ((int) $today->format('Y') - (int) $perolehan->format('Y')) * 12 + ((int) $today->format('m') - (int) $perolehan->format('m')))
+                : 0;
+            $akumulasi = min((($harga - $residu) / (float) $masa) * (float) $bulan, $harga - $residu);
+            $summary[3]['TOTAL_NILAI_BUKU'] += $harga - $akumulasi;
         }
 
         return view('/master/masterGudang', [
@@ -44,7 +74,7 @@ class MasterGudang extends BaseController
             ->orderBy('mb.NAMA_BARANG', 'ASC');
 
         $warehouseId = $this->request->getPost('gudang');
-        if (is_scalar($warehouseId) && in_array((string) $warehouseId, ['1', '2'], true)) {
+        if (is_scalar($warehouseId) && in_array((string) $warehouseId, ['1', '2', '3'], true)) {
             $builder->where('sg.ID_GUDANG', (int) $warehouseId);
         }
 
@@ -126,6 +156,9 @@ class MasterGudang extends BaseController
                 'message' => 'Akses AJAX diperlukan.',
             ]);
         }
+        if (is_periode_locked(date('Y-m-d'))) {
+            return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message(date('Y-m-d'))]);
+        }
 
         $db = \Config\Database::connect();
         $db->transStart();
@@ -175,6 +208,7 @@ class MasterGudang extends BaseController
                 throw new \RuntimeException('Transaksi sinkronisasi stok gagal diselesaikan.');
             }
 
+            log_aktivitas('master_gudang', 'MUTASI', $syncReference, 'Sinkronisasi stok gudang utama', null, ['total_barang' => $totalBarang]);
             return $this->response->setJSON([
                 'status' => 'success',
                 'message' => 'Sinkronisasi Gudang Utama berhasil.',
@@ -233,6 +267,7 @@ class MasterGudang extends BaseController
         $processes = [
             'utama_ke_retur' => ['from' => 1, 'to' => 2, 'sync_main' => true],
             'retur_ke_utama' => ['from' => 2, 'to' => 1, 'sync_main' => true],
+            'utama_ke_inventaris' => ['from' => 1, 'to' => 3, 'sync_main' => true, 'asset_mutation' => true],
             'customer_ke_retur' => ['from' => 0, 'to' => 2, 'sync_main' => false],
             'klaim_supplier' => ['from' => 2, 'to' => 0, 'sync_main' => false],
         ];
@@ -268,6 +303,9 @@ class MasterGudang extends BaseController
 
         $itemId = trim($itemId);
         $quantity = (int) $quantity;
+        if (is_periode_locked($date)) {
+            return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message($date)]);
+        }
         $processConfig = $processes[$process];
         $db = \Config\Database::connect();
         $lockName = 'mutasi_gudang_' . str_replace('-', '', $date);
@@ -404,11 +442,55 @@ class MasterGudang extends BaseController
                 }
             }
 
+            if (!empty($processConfig['asset_mutation'])) {
+                $prefix = 'AST-' . str_replace('-', '', substr($date, 0, 7));
+                $sequenceRow = $db->query(
+                    "SELECT COALESCE(MAX(CAST(SUBSTRING(KODE_ASET,-3) AS UNSIGNED)),0) AS max_seq
+                     FROM aset_inventaris WHERE KODE_ASET LIKE ?",
+                    [$prefix . '-%']
+                )->getRowArray();
+                $sequence = (int) ($sequenceRow['max_seq'] ?? 0);
+                $assetNameRow = $db->table('master_barang mb')
+                    ->select('mb.NAMA_BARANG,k.KATEGORI')
+                    ->join('kategori k','k.ID_KATEGORI=mb.ID_KATEGORI','left')
+                    ->where('mb.ID_BARANG',$itemId)
+                    ->get()
+                    ->getRowArray();
+                for ($unit = 1; $unit <= $quantity; $unit++) {
+                    $sequence++;
+                    $db->table('aset_inventaris')->insert([
+                        'KODE_ASET' => $prefix . '-' . str_pad((string) $sequence,3,'0',STR_PAD_LEFT),
+                        'ID_BARANG' => $itemId,
+                        'ID_BELI' => null,
+                        'ID_SUPP' => null,
+                        'ID_GUDANG' => 3,
+                        'NAMA_ASET' => (string) ($assetNameRow['NAMA_BARANG'] ?? $itemId),
+                        'KATEGORI_ASET' => trim((string) ($assetNameRow['KATEGORI'] ?? '')) ?: null,
+                        'TGL_PEROLEHAN' => $date,
+                        'HARGA_PEROLEHAN' => (float) ($barang['HARGA_BELI_MASTER'] ?? 0),
+                        'SUMBER_ASET' => 'MUTASI_UTAMA',
+                        'MASA_MANFAAT_BULAN' => 48,
+                        'NILAI_RESIDU' => 0.0,
+                        'KONDISI' => 'BAIK',
+                        'STATUS_ASET' => 'AKTIF',
+                        'ID_LOGIN' => is_scalar($loginId) ? (int) $loginId : null,
+                    ]);
+                }
+            }
+
             $completed = $db->transComplete();
             if (!$completed || $db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi mutasi gagal disimpan.');
             }
 
+            log_aktivitas('master_gudang', 'MUTASI', $mutationNumber, 'Mutasi stok gudang: ' . $description, null, [
+                'ID_BARANG' => $itemId,
+                'TANGGAL_MUTASI' => $date,
+                'DARI_GUDANG' => $processConfig['from'],
+                'KE_GUDANG' => $processConfig['to'],
+                'QTY' => $quantity,
+                'REF_TRANSAKSI' => $ref,
+            ]);
             return $this->response->setJSON([
                 'status' => 'success',
                 'message' => 'Mutasi berhasil disimpan.',
@@ -439,5 +521,152 @@ class MasterGudang extends BaseController
                 $db->query('SELECT RELEASE_LOCK(?)', [$lockName]);
             }
         }
+    }
+
+    public function inventarisData()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses AJAX diperlukan.']);
+        }
+        $db = \Config\Database::connect();
+        $isSuper = strtolower(trim((string) session()->get('LEVEL'))) === 'super';
+        $columns = 'ID_ASET,KODE_ASET,NAMA_ASET,KATEGORI_ASET,SERIAL_NUMBER,TGL_PEROLEHAN,LOKASI_PENEMPATAN,PIC_PENGGUNA,KONDISI,STATUS_ASET,CREATED_AT';
+        if ($isSuper) {
+            $columns .= ',HARGA_PEROLEHAN,MASA_MANFAAT_BULAN,NILAI_RESIDU';
+        }
+        $builder = $db->table('aset_inventaris')
+            ->select($columns)
+            ->orderBy('CREATED_AT', 'DESC');
+
+        $kategori = trim((string) $this->request->getPost('kategori'));
+        $lokasi = trim((string) $this->request->getPost('lokasi'));
+        $kondisi = trim((string) $this->request->getPost('kondisi'));
+        $status = trim((string) $this->request->getPost('status'));
+        if ($kategori !== '') $builder->where('KATEGORI_ASET', $kategori);
+        if ($lokasi !== '') $builder->like('LOKASI_PENEMPATAN', $lokasi);
+        if (in_array($kondisi, ['BAIK','RUSAK_RINGAN','RUSAK_BERAT','HILANG','DIJUAL_DIHAPUS'], true)) $builder->where('KONDISI', $kondisi);
+        if (in_array($status, ['AKTIF','DISPOSED'], true)) $builder->where('STATUS_ASET', $status);
+
+        $today = new \DateTimeImmutable(date('Y-m-d'));
+        return DataTable::of($builder)->add('AKUMULASI_PENYUSUTAN', function ($row) use ($today, $isSuper) {
+            if (!$isSuper) return '';
+            $harga = (float) ($row->HARGA_PEROLEHAN ?? 0);
+            $residu = (float) ($row->NILAI_RESIDU ?? 0);
+            $masa = (int) ($row->MASA_MANFAAT_BULAN ?? 0);
+            $perolehan = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $row->TGL_PEROLEHAN);
+            $bulan = 0;
+            if ($perolehan) {
+                $bulan = max(0, ((int) $today->format('Y') - (int) $perolehan->format('Y')) * 12 + ((int) $today->format('m') - (int) $perolehan->format('m')));
+            }
+            if ($masa <= 0 || $harga <= $residu) return 0.0;
+            $beban = ($harga - $residu) / (float) $masa;
+            return min($beban * (float) $bulan, $harga - $residu);
+        })->add('NILAI_BUKU', function ($row) use ($today, $isSuper) {
+            if (!$isSuper) return '';
+            $harga = (float) ($row->HARGA_PEROLEHAN ?? 0);
+            $residu = (float) ($row->NILAI_RESIDU ?? 0);
+            $masa = (int) ($row->MASA_MANFAAT_BULAN ?? 0);
+            if ($masa <= 0 || $harga <= $residu) return $harga;
+            $perolehan = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $row->TGL_PEROLEHAN);
+            $bulan = $perolehan ? max(0, ((int) $today->format('Y') - (int) $perolehan->format('Y')) * 12 + ((int) $today->format('m') - (int) $perolehan->format('m'))) : 0;
+            $akumulasi = min((($harga - $residu) / (float) $masa) * (float) $bulan, $harga - $residu);
+            return $harga - $akumulasi;
+        })->add('aksi', function ($row) use ($isSuper) {
+            $actions = '<button class="btn btn-sm btn-warning btn-edit-aset" data-id="' . (int) $row->ID_ASET . '"><i class="mdi mdi-pencil"></i></button> ';
+            $actions .= '<a class="btn btn-sm btn-secondary" target="_blank" href="/master-gudang/inventaris/cetak/' . (int) $row->ID_ASET . '"><i class="mdi mdi-printer"></i></a>';
+            if ($isSuper && $row->STATUS_ASET === 'AKTIF') {
+                $actions .= ' <button class="btn btn-sm btn-danger btn-dispose-aset" data-id="' . (int) $row->ID_ASET . '"><i class="mdi mdi-delete"></i></button>';
+            }
+            return $actions;
+        })->toJson(true);
+    }
+
+    public function editInventaris()
+    {
+        if (!$this->request->isAJAX()) return $this->response->setStatusCode(403)->setJSON(['status'=>'error','message'=>'Akses AJAX diperlukan.']);
+        $id = (int) $this->request->getPost('id');
+        $db = \Config\Database::connect();
+        $old = $db->table('aset_inventaris')->where('ID_ASET',$id)->get()->getRowArray();
+        if (!$old) return $this->response->setStatusCode(404)->setJSON(['status'=>'error','message'=>'Aset tidak ditemukan.']);
+        if (strtolower(trim((string) $this->request->getPost('mode'))) === 'get') {
+            return $this->response->setJSON($old);
+        }
+        $masa = is_numeric($this->request->getPost('masa_manfaat')) ? max(0,(int)$this->request->getPost('masa_manfaat')) : 48;
+        $residu = is_numeric($this->request->getPost('nilai_residu')) ? (float)$this->request->getPost('nilai_residu') : 0.0;
+        $data = [
+            'LOKASI_PENEMPATAN' => trim((string)$this->request->getPost('lokasi')) ?: null,
+            'PIC_PENGGUNA' => trim((string)$this->request->getPost('pic')) ?: null,
+            'SERIAL_NUMBER' => trim((string)$this->request->getPost('serial')) ?: null,
+            'KONDISI' => (string)$this->request->getPost('kondisi'),
+            'MASA_MANFAAT_BULAN' => $masa,
+            'NILAI_RESIDU' => max(0.0,$residu),
+            'KETERANGAN' => trim((string)$this->request->getPost('keterangan')) ?: null,
+            'UPDATED_AT' => date('Y-m-d H:i:s'),
+        ];
+        $allowed = ['BAIK','RUSAK_RINGAN','RUSAK_BERAT','HILANG','DIJUAL_DIHAPUS'];
+        if (!in_array($data['KONDISI'],$allowed,true)) $data['KONDISI']=$old['KONDISI'];
+        $db->table('aset_inventaris')->where('ID_ASET',$id)->update($data);
+        if (function_exists('log_aktivitas')) log_aktivitas('inventaris','UPDATE',(string)$id,'Mengubah detail aset',$old,$data);
+        return $this->response->setJSON(['status'=>'success','message'=>'Detail aset berhasil diperbarui.']);
+    }
+
+    public function disposeInventaris()
+    {
+        if (strtolower(trim((string) session()->get('LEVEL'))) !== 'super') return $this->response->setStatusCode(403)->setJSON(['status'=>'error','message'=>'Hanya super yang dapat dispose aset.']);
+        $id = (int) $this->request->getPost('id');
+        $kondisi = (string) $this->request->getPost('kondisi');
+        $allowed = ['RUSAK_BERAT','HILANG','DIJUAL_DIHAPUS'];
+        if (!in_array($kondisi,$allowed,true)) return $this->response->setStatusCode(422)->setJSON(['status'=>'error','message'=>'Kondisi dispose tidak valid.']);
+        $date = date('Y-m-d');
+        if (function_exists('is_periode_locked') && is_periode_locked($date)) return $this->response->setStatusCode(409)->setJSON(['status'=>'error','message'=>'Periode tertutup.']);
+        $db = \Config\Database::connect();
+        $db->transStart();
+        $asset = $db->table('aset_inventaris')->where('ID_ASET',$id)->where('STATUS_ASET','AKTIF')->get()->getRowArray();
+        if (!$asset) { $db->transRollback(); return $this->response->setStatusCode(404)->setJSON(['status'=>'error','message'=>'Aset aktif tidak ditemukan.']); }
+        $stock = $db->table('stok_gudang')->select('STOK')->where('ID_BARANG',$asset['ID_BARANG'])->where('ID_GUDANG',3)->get()->getRowArray();
+        $before=(int)($stock['STOK']??0); $after=max(0,$before-1);
+        $db->table('aset_inventaris')->where('ID_ASET',$id)->update(['STATUS_ASET'=>'DISPOSED','TGL_DISPOSE'=>$date,'KONDISI'=>$kondisi,'UPDATED_AT'=>date('Y-m-d H:i:s')]);
+        $db->query(
+            'INSERT INTO stok_gudang (ID_BARANG,ID_GUDANG,STOK) VALUES (?,3,?) ON DUPLICATE KEY UPDATE STOK=VALUES(STOK)',
+            [$asset['ID_BARANG'],$after]
+        );
+        $db->table('kartu_stok')->insert(['ID_BARANG'=>$asset['ID_BARANG'],'ID_GUDANG'=>3,'JENIS_MUTASI'=>'KOREKSI','REF_NO'=>'DISPOSE-'.$asset['KODE_ASET'],'STOK_AWAL'=>$before,'QTY_MASUK'=>0,'QTY_KELUAR'=>1,'STOK_AKHIR'=>$after,'HARGA_MODAL'=>(float)$asset['HARGA_PEROLEHAN'],'KETERANGAN'=>'Dispose aset inventaris','ID_LOGIN'=>is_scalar(session('ID_LOGIN'))?(int)session('ID_LOGIN'):null]);
+        $db->transComplete();
+        if (function_exists('log_aktivitas')) log_aktivitas('inventaris','DISPOSE',(string)$id,'Dispose aset inventaris',$asset,['STATUS_ASET'=>'DISPOSED','TGL_DISPOSE'=>$date,'KONDISI'=>$kondisi]);
+        return $this->response->setJSON(['status'=>'success','message'=>'Aset berhasil disposed.']);
+    }
+
+    public function saldoAwalInventaris()
+    {
+        if (strtolower(trim((string) session()->get('LEVEL'))) !== 'super') return $this->response->setStatusCode(403)->setJSON(['status'=>'error','message'=>'Hanya super yang dapat input saldo awal aset.']);
+        $db = \Config\Database::connect();
+        $idBarang=trim((string)$this->request->getPost('id_barang'));
+        $qty=is_numeric($this->request->getPost('qty'))?(int)$this->request->getPost('qty'):0;
+        $harga=is_numeric($this->request->getPost('harga_perolehan'))?(float)$this->request->getPost('harga_perolehan'):0.0;
+        $tanggal=(string)$this->request->getPost('tanggal_perolehan');
+        $barang=$db->table('master_barang mb')->select('mb.NAMA_BARANG,k.KATEGORI')->join('kategori k','k.ID_KATEGORI=mb.ID_KATEGORI','left')->where('mb.ID_BARANG',$idBarang)->get()->getRowArray();
+        if (!$barang || $qty<1 || $tanggal==='') return $this->response->setStatusCode(422)->setJSON(['status'=>'error','message'=>'Barang, jumlah, dan tanggal perolehan wajib valid.']);
+        $db->transStart();
+        $stock=$db->table('stok_gudang')->select('STOK')->where('ID_BARANG',$idBarang)->where('ID_GUDANG',3)->get()->getRowArray();
+        $before=(int)($stock['STOK']??0); $after=$before+$qty;
+        $db->query(
+            'INSERT INTO stok_gudang (ID_BARANG,ID_GUDANG,STOK) VALUES (?,3,?) ON DUPLICATE KEY UPDATE STOK=VALUES(STOK)',
+            [$idBarang,$after]
+        );
+        $prefix='AST-'.str_replace('-','',substr($tanggal,0,7));
+        $seqRow=$db->query("SELECT COALESCE(MAX(CAST(SUBSTRING(KODE_ASET,-3) AS UNSIGNED)),0) AS max_seq FROM aset_inventaris WHERE KODE_ASET LIKE ?",[$prefix.'-%'])->getRowArray();
+        $seq=(int)($seqRow['max_seq']??0);
+        for($i=1;$i<=$qty;$i++){ $seq++; $db->table('aset_inventaris')->insert(['KODE_ASET'=>$prefix.'-'.str_pad((string)$seq,3,'0',STR_PAD_LEFT),'ID_BARANG'=>$idBarang,'ID_GUDANG'=>3,'NAMA_ASET'=>(string)$barang['NAMA_BARANG'],'KATEGORI_ASET'=>trim((string)$barang['KATEGORI'])?:null,'TGL_PEROLEHAN'=>$tanggal,'HARGA_PEROLEHAN'=>$harga,'SUMBER_ASET'=>'SALDO_AWAL','MASA_MANFAAT_BULAN'=>48,'NILAI_RESIDU'=>0,'LOKASI_PENEMPATAN'=>trim((string)$this->request->getPost('lokasi'))?:null,'PIC_PENGGUNA'=>trim((string)$this->request->getPost('pic'))?:null,'KONDISI'=>'BAIK','STATUS_ASET'=>'AKTIF','ID_LOGIN'=>is_scalar(session('ID_LOGIN'))?(int)session('ID_LOGIN'):null]); }
+        $db->table('kartu_stok')->insert(['ID_BARANG'=>$idBarang,'ID_GUDANG'=>3,'JENIS_MUTASI'=>'SALDO_AWAL','REF_NO'=>'SALDO-AWAL-'.date('YmdHis'),'STOK_AWAL'=>$before,'QTY_MASUK'=>$qty,'QTY_KELUAR'=>0,'STOK_AKHIR'=>$after,'HARGA_MODAL'=>$harga,'KETERANGAN'=>'Input saldo awal aset','ID_LOGIN'=>is_scalar(session('ID_LOGIN'))?(int)session('ID_LOGIN'):null]);
+        $db->transComplete();
+        if (function_exists('log_aktivitas')) log_aktivitas('inventaris','CREATE','SALDO-AWAL','Input saldo awal aset',null,['ID_BARANG'=>$idBarang,'QTY'=>$qty]);
+        return $this->response->setJSON(['status'=>'success','message'=>'Saldo awal aset berhasil ditambahkan.']);
+    }
+
+    public function cetakAset(int $id)
+    {
+        $asset = \Config\Database::connect()->table('aset_inventaris')->where('ID_ASET',$id)->get()->getRowArray();
+        if (!$asset) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Aset tidak ditemukan.');
+        return view('/master/printAsetInventaris',['tittle'=>'Cetak Label Aset','aset'=>$asset]);
     }
 }

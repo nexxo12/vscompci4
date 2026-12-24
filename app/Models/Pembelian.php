@@ -12,6 +12,7 @@ class Pembelian extends Model
     protected $allowedFields = [
         'ID_BELI',
         'ID_SUPP',
+        'ID_GUDANG_TUJUAN',
         'ID_BARANG',
         'ID_LOGIN',
         'JUMLAH',
@@ -42,7 +43,7 @@ class Pembelian extends Model
             ->join('supplier', 'supplier.ID_SUPP = pembelian_barang.ID_SUPP')->orderBy('ID_BELI', 'DESC')->findAll();
     }
 
-    public function ringkasanPembayaran(?string $startDate = null, ?string $endDate = null): array
+    public function ringkasanPembayaran(?string $startDate = null, ?string $endDate = null, ?string $jenisPembelian = null): array
     {
         $today = $this->db->escape(date('Y-m-d'));
         $unpaidCondition = "LOWER(TRIM(COALESCE(BUY_PAYMENT, ''))) = 'tempo'
@@ -58,6 +59,11 @@ class Pembelian extends Model
         if ($startDate && $endDate) {
             $builder->where('TGL_BELI >=', $startDate)
                 ->where('TGL_BELI <=', $endDate);
+        }
+        if ($jenisPembelian === 'dagang') {
+            $builder->where('COALESCE(ID_GUDANG_TUJUAN,1)', 1);
+        } elseif ($jenisPembelian === 'inventaris') {
+            $builder->where('ID_GUDANG_TUJUAN', 3);
         }
 
         $row = $builder->get()->getRowArray();

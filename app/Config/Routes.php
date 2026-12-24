@@ -35,6 +35,12 @@ $routes->setAutoRoute(true);
 // Route yang WAJIB login (Diproteksi Filter)
 $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/', 'Home::index');
+	$routes->get('/dashboard', 'Home::index');
+	$routes->get('/sistem/audit-log', 'SystemSettings::auditLog');
+	$routes->get('/sistem/audit-log/(:num)', 'SystemSettings::detail/$1');
+	$routes->get('/sistem/kunci-periode', 'SystemSettings::closingPeriods');
+	$routes->post('/sistem/kunci-periode', 'SystemSettings::lockPeriod');
+	$routes->post('/sistem/kunci-periode/(:num)/toggle', 'SystemSettings::togglePeriod/$1');
 	$routes->get('/master-gudang', 'MasterGudang::index');
 	$routes->get('/kartu-stok', 'KartuStok::index');
 	$routes->get('/stock-opname', 'KartuStok::opname');
@@ -49,6 +55,11 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->post('/master-gudang/sinkronisasi-stok', 'MasterGudang::sinkronisasiStok');
 	$routes->get('/master-gudang/mutasi/cetak/(:segment)', 'MasterGudang::cetakTandaTerima/$1');
 	$routes->post('/master-gudang/simpan-mutasi', 'MasterGudang::simpanMutasi');
+	$routes->post('/master-gudang/inventaris/data', 'MasterGudang::inventarisData');
+	$routes->post('/master-gudang/inventaris/edit', 'MasterGudang::editInventaris');
+	$routes->post('/master-gudang/inventaris/dispose', 'MasterGudang::disposeInventaris');
+	$routes->post('/master-gudang/inventaris/saldo-awal', 'MasterGudang::saldoAwalInventaris');
+	$routes->get('/master-gudang/inventaris/cetak/(:num)', 'MasterGudang::cetakAset/$1');
 	$routes->get('/transaksi/penjualan', 'Transaksi::penjualan');
 	$routes->get('/transaksi/proforma', 'Transaksi::proforma');
 	$routes->get('/master_customer', 'Master::customer');

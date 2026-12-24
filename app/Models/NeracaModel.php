@@ -51,6 +51,8 @@ class NeracaModel extends Model
         // Pengaman jika user memilih tanggal cut-off sebelum PT mulai beroperasi
         if ($tanggalCutoff < $tanggalMulaiPt) {
             return [
+                'aset_tetap'          => 0,
+                'akumulasi_penyusutan' => 0,
                 'persediaan_barang'   => 0,
                 'piutang_usaha'       => 0,
                 'utang_usaha'         => 0,
@@ -207,7 +209,42 @@ class NeracaModel extends Model
         $neracaTerakhir = $this->orderBy('tanggal_cutoff', 'DESC')->first();
         $modalDisetor   = $neracaTerakhir ? (float) $neracaTerakhir['modal_disetor'] : 0;
 
+        // 10. ASET TETAP berdasarkan arus kas kategori "Aktiva Tetap (ASET)" (kas keluar - kas masuk/refund)
+        $rowAsetKas = $db->table('buku_kas')
+            ->select('COALESCE(SUM(COALESCE(PENGELUARAN_KAS, 0)) - SUM(COALESCE(PEMASUKAN_KAS, 0)), 0) AS aset_tetap', false)
+            ->where('TANGGAL_KAS >=', $tanggalMulaiPt)
+            ->where('TANGGAL_KAS <=', $tanggalCutoff)
+            ->where('LOWER(TRIM(COALESCE(KATEGORI_KAS, "")))', 'aktiva tetap (aset)')
+            ->get()
+            ->getRowArray();
+        $asetTetap = max(0.0, (float) ($rowAsetKas['aset_tetap'] ?? 0));
+
+        // Akumulasi penyusutan garis lurus dari register aset hasil pembelian (selaras dengan basis kas)
+        $akumulasiPenyusutan = 0.0;
+        $cutoff = new \DateTimeImmutable($tanggalCutoff);
+        $rowsAset = $db->table('aset_inventaris')
+            ->select('HARGA_PEROLEHAN, NILAI_RESIDU, MASA_MANFAAT_BULAN, TGL_PEROLEHAN')
+            ->where('STATUS_ASET', 'AKTIF')
+            ->where('SUMBER_ASET', 'PEMBELIAN')
+            ->where('TGL_PEROLEHAN <=', $tanggalCutoff)
+            ->get()
+            ->getResultArray();
+        foreach ($rowsAset as $aset) {
+            $harga  = (float) ($aset['HARGA_PEROLEHAN'] ?? 0);
+            $residu = (float) ($aset['NILAI_RESIDU'] ?? 0);
+            $masa   = (int) ($aset['MASA_MANFAAT_BULAN'] ?? 0);
+            $perolehan = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $aset['TGL_PEROLEHAN']);
+            if (!$perolehan || $masa <= 0 || $harga <= $residu) {
+                continue;
+            }
+            $bulan = max(0, ((int) $cutoff->format('Y') - (int) $perolehan->format('Y')) * 12
+                + ((int) $cutoff->format('m') - (int) $perolehan->format('m')));
+            $akumulasiPenyusutan += min((($harga - $residu) / $masa) * $bulan, $harga - $residu);
+        }
+
         return [
+            'aset_tetap'           => $asetTetap,
+            'akumulasi_penyusutan' => round($akumulasiPenyusutan),
             'persediaan_barang'   => $persediaan,
             'piutang_usaha'       => $piutangUsaha,
             'utang_usaha'         => $utangUsaha,

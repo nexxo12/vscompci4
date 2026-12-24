@@ -10,7 +10,7 @@ class Supplier extends Model
     protected $primaryKey       = 'ID_SUPP';
     protected $useAutoIncrement = false;
     protected $returnType       = 'array';
-    protected $allowedFields = ['ID_SUPP', 'NAMA', 'ALAMAT', 'NO_HP'];
+    protected $allowedFields = ['ID_SUPP', 'NAMA', 'ALAMAT', 'NO_HP', 'JENIS_SUPPLIER'];
 
 
     public function ShowSupplier()

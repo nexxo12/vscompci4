@@ -114,6 +114,14 @@
                     </ul>
                 </li>
             </ul>
+            <?php if ($sidebarIsSuper) : ?>
+            <hr>
+            <ul>
+                <li class="menu-title">Pengaturan Sistem</li>
+                <li><a href="/sistem/audit-log" class="waves-effect"><i class="mdi mdi-history"></i><span> Log Aktivitas</span></a></li>
+                <li><a href="/sistem/kunci-periode" class="waves-effect"><i class="mdi mdi-lock-clock"></i><span> Kunci Periode</span></a></li>
+            </ul>
+            <?php endif; ?>
 
         </div>
         <div class="clearfix"></div>

@@ -67,6 +67,7 @@ $(document).ready(function() {
                 $('#edit_nama').val(result.NAMA);
                 $('#edit_alamat').val(result.ALAMAT);
                 $('#edit_no_hp').val(result.NO_HP);
+                $('#edit_jenis_supplier').val(result.JENIS_SUPPLIER || 'DAGANG');
                 $('#ModalEditSupplier').modal('show');
             },
             error: function(xhr) {

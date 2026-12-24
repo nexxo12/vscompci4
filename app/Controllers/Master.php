@@ -51,11 +51,24 @@ class Master extends BaseController
 	public function save_masterbarang()
 	{
 		if ($this->request->isAJAX()) {
+			if (is_periode_locked(date('Y-m-d'))) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message(date('Y-m-d'))]);
+			}
 			$db = \Config\Database::connect();
+			$kategoriId = (string) $this->request->getVar('kategori');
+			if ($kategoriId === '__INVENTARIS__') {
+				$row = $db->table('kategori')->select('ID_KATEGORI')->where('LOWER(TRIM(KATEGORI))', 'inventaris')->get()->getRowArray();
+				if ($row) {
+					$kategoriId = (string) $row['ID_KATEGORI'];
+				} else {
+					$db->table('kategori')->insert(['KATEGORI' => 'Inventaris']);
+					$kategoriId = (string) $db->insertID();
+				}
+			}
 			$db->transStart();
 			$inserted = $this->masterbarang->insert([
 				'ID_BARANG' => $this->request->getVar('idbarang'),
-				'ID_KATEGORI' => $this->request->getVar('kategori'),
+				'ID_KATEGORI' => $kategoriId,
 				'NAMA_BARANG' => $this->request->getVar('namabarang'),
 				'STOK' => 0,
 				'SATUAN' => 'unit',
@@ -72,6 +85,11 @@ class Master extends BaseController
 					'message' => 'Barang atau stok gudang utama gagal disimpan.',
 				]);
 			}
+			log_aktivitas('master_barang', 'CREATE', (string) $this->request->getVar('idbarang'), 'Menambahkan master barang', null, [
+				'ID_BARANG' => $this->request->getVar('idbarang'),
+				'ID_KATEGORI' => $this->request->getVar('kategori'),
+				'NAMA_BARANG' => $this->request->getVar('namabarang'),
+			]);
 			$result = ['status' => 'success'];
 			return json_encode($result);
 		}
@@ -88,9 +106,11 @@ class Master extends BaseController
 	public function view_masterbarang()
 	{
 		$viewdata = $this->masterbarang->table('master_barang')
-			->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, master_barang.STOK, master_barang.SATUAN, master_barang.G_TOTAL, master_barang.HARGA_JUAL, COALESCE(stok_retur.STOK, 0) AS STOK_RETUR', false)
+			->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, master_barang.STOK, master_barang.SATUAN, master_barang.G_TOTAL, master_barang.HARGA_JUAL, COALESCE(stok_retur.STOK, 0) AS STOK_RETUR, COALESCE(stok_inventaris.STOK, 0) AS STOK_INVENTARIS', false)
 			->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')
 			->join('stok_gudang stok_retur', 'stok_retur.ID_BARANG = master_barang.ID_BARANG AND stok_retur.ID_GUDANG = 2', 'left')
+			->join('stok_gudang stok_inventaris', 'stok_inventaris.ID_BARANG = master_barang.ID_BARANG AND stok_inventaris.ID_GUDANG = 3', 'left')
+			->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)
 			->orderBy('master_barang.ID_BARANG', 'DESC');
 
 		$stockFilter = $this->request->getGet('filter_stok');
@@ -104,8 +124,11 @@ class Master extends BaseController
 		return DataTable::of($viewdata)->edit('STOK', function ($row) {
 			$stock = (int) $row->STOK;
 			$returnStock = (int) $row->STOK_RETUR;
+			$inventoryStock = (int) $row->STOK_INVENTARIS;
 			return $stock . ($returnStock > 0
 				? '<br><small class="badge badge-warning">Retur: ' . $returnStock . ' Unit</small>'
+				: '') . ($inventoryStock > 0
+				? '<br><small class="badge badge-info">Inventaris: ' . $inventoryStock . ' Unit</small>'
 				: '');
 		})->add('aksi', function ($row) {
 			$itemId = rawurlencode((string) $row->ID_BARANG);
@@ -118,7 +141,7 @@ class Master extends BaseController
 
 	public function showBarangbyStok()
 	{
-		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, STOK, master_barang.SATUAN')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->where('master_barang.STOK >', 0)->orderBy('master_barang.NAMA_BARANG', 'DESC');
+		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, STOK, master_barang.SATUAN')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->where('master_barang.STOK >', 0)->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)->orderBy('master_barang.NAMA_BARANG', 'DESC');
 		return DataTable::of($viewdata)->addNumbering('nomor')->toJson(true);
 	}
 
@@ -132,7 +155,12 @@ class Master extends BaseController
 	public function save_edit_barang()
 	{
 		if ($this->request->isAJAX()) {
+			if (is_periode_locked(date('Y-m-d'))) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message(date('Y-m-d'))]);
+			}
 			$idbarang = $this->request->getVar('kode-barang-edit');
+			$oldData = $this->masterbarang->showbarangbyid($idbarang);
+			$oldData = $oldData[0] ?? null;
 			$stokValue = $this->request->getVar('stok-barang-edit');
 			$hargaBeliValue = $this->request->getVar('harga-beli-terbaru-edit');
 			$isKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
@@ -168,9 +196,20 @@ class Master extends BaseController
 			}
 
 			$stok = (int) $stok;
+			$kategoriId = (string) $this->request->getVar('kategori-barang-edit');
+			if ($kategoriId === '__INVENTARIS__') {
+				$db = \Config\Database::connect();
+				$row = $db->table('kategori')->select('ID_KATEGORI')->where('LOWER(TRIM(KATEGORI))', 'inventaris')->get()->getRowArray();
+				if ($row) {
+					$kategoriId = (string) $row['ID_KATEGORI'];
+				} else {
+					$db->table('kategori')->insert(['KATEGORI' => 'Inventaris']);
+					$kategoriId = (string) $db->insertID();
+				}
+			}
 			$data = [
 				'ID_BARANG' => $idbarang,
-				'ID_KATEGORI' => $this->request->getVar('kategori-barang-edit'),
+				'ID_KATEGORI' => $kategoriId,
 				'NAMA_BARANG' => $this->request->getVar('nama-barang-edit'),
 				'STOK' => (int) $stok,
 				'SATUAN' => $this->request->getVar('satuan-barang-edit'),
@@ -239,6 +278,7 @@ class Master extends BaseController
 					'message' => 'Perubahan barang gagal dikonfirmasi.',
 				]);
 			}
+			log_aktivitas('master_barang', 'UPDATE', (string) $idbarang, 'Mengubah data dan harga master barang', $oldData, $data);
 			$result = ['status' => 'success'];
 			return json_encode($result);
 		}
@@ -247,8 +287,14 @@ class Master extends BaseController
 	public function delete()
 	{
 		if ($this->request->isAJAX()) {
+			if (is_periode_locked(date('Y-m-d'))) {
+				return $this->response->setStatusCode(409)->setJSON(['status' => 'error', 'message' => get_lock_message(date('Y-m-d'))]);
+			}
 			$idbarang = $this->request->getVar('id');
-			$this->masterbarang->delete($idbarang);
+			$oldData = $this->masterbarang->showbarangbyid($idbarang);
+			if ($this->masterbarang->delete($idbarang)) {
+				log_aktivitas('master_barang', 'DELETE', is_scalar($idbarang) ? (string) $idbarang : null, 'Menghapus master barang', $oldData[0] ?? null, null);
+			}
 			$result = ['status' => 'success'];
 			return json_encode($result);
 		}
@@ -404,10 +450,16 @@ class Master extends BaseController
 		if ($this->request->isAJAX()) {
 			$db      = \Config\Database::connect();
 			$builder = $db->table('supplier')
-				->select('ID_SUPP, NAMA, ALAMAT, NO_HP')
+				->select('ID_SUPP, NAMA, ALAMAT, NO_HP, JENIS_SUPPLIER')
 				->orderBy('ID_SUPP', 'DESC');
 
 			return DataTable::of($builder)
+				->edit('NAMA', function ($row) {
+					$badge = strtoupper(trim((string) ($row->JENIS_SUPPLIER ?? ''))) === 'ASET_INVENTARIS'
+						? '<br><small class="badge badge-info">Aset / Inventaris</small>'
+						: '';
+					return esc($row->NAMA) . $badge;
+				})
 				->add('action', function ($row) {
 					return '
                         <button type="button" class="btn btn-warning btn-sm btn-edit-supplier" data-id="' . $row->ID_SUPP . '" title="Edit Supplier">
@@ -429,6 +481,10 @@ class Master extends BaseController
 			$nama   = trim((string) $this->request->getPost('nama'));
 			$alamat = trim((string) $this->request->getPost('alamat'));
 			$noHp   = trim((string) $this->request->getPost('no_hp'));
+			$jenisSupplier = strtoupper(trim((string) $this->request->getPost('jenis_supplier')));
+			if (!in_array($jenisSupplier, ['DAGANG', 'ASET_INVENTARIS'], true)) {
+				$jenisSupplier = 'DAGANG';
+			}
 
 			if ($nama === '') {
 				return $this->response->setJSON([
@@ -445,6 +501,7 @@ class Master extends BaseController
 				'NAMA'    => $nama,
 				'ALAMAT'  => $alamat !== '' ? $alamat : null,
 				'NO_HP'   => $noHp !== '' ? $noHp : null,
+				'JENIS_SUPPLIER' => $jenisSupplier,
 			]);
 
 			return $this->response->setJSON([
@@ -473,6 +530,10 @@ class Master extends BaseController
 			$nama   = trim((string) $this->request->getPost('edit_nama'));
 			$alamat = trim((string) $this->request->getPost('edit_alamat'));
 			$noHp   = trim((string) $this->request->getPost('edit_no_hp'));
+			$jenisSupplier = strtoupper(trim((string) $this->request->getPost('edit_jenis_supplier')));
+			if (!in_array($jenisSupplier, ['DAGANG', 'ASET_INVENTARIS'], true)) {
+				$jenisSupplier = 'DAGANG';
+			}
 
 			if ($nama === '') {
 				return $this->response->setJSON([
@@ -485,6 +546,7 @@ class Master extends BaseController
 				'NAMA'   => $nama,
 				'ALAMAT' => $alamat !== '' ? $alamat : null,
 				'NO_HP'  => $noHp !== '' ? $noHp : null,
+				'JENIS_SUPPLIER' => $jenisSupplier,
 			]);
 
 			return $this->response->setJSON([

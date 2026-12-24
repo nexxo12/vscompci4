@@ -249,7 +249,16 @@ function update_barang_laporan_pj(){
                     clearlistbarang_edit_laporan_pj();
                 },
                 error: function(xhr, ajaxOptions, thrownError) { // Ketika ada error
-                    alert(xhr.status + "\n" + xhr.responseText + "\n" + thrownError); // Munculkan alert error
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : xhr.status + "\n" + xhr.responseText + "\n" + thrownError;
+                    alert(message);
+                    if (xhr.status === 400) {
+                        $('#id_barang_edit_laporan_pj').val('');
+                        $('#hargamodal_edit_laporan_pj').val('');
+                        $('#qty_edit_laporan_pj').val('');
+                        $('#hargajual_edit_laporan_pj').val('');
+                    }
                 },
                 afterSend: function() {
 

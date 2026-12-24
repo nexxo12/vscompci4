@@ -99,6 +99,7 @@ $masterIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
                                                     <div class="input-group">
                                                         <select class="form-control" name="kategori" id="kategori">
                                                             <option value="">-- Pilih Kategori --</option>
+                                                            <option value="__INVENTARIS__">Inventaris</option>
                                                             <?php foreach ($kategori as $k) : ?>
                                                                 <option value="<?= $k['ID_KATEGORI']; ?>"><?= $k['KATEGORI']; ?></option>
                                                             <?php endforeach; ?>
@@ -227,6 +228,7 @@ $masterIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
                                                         <label for="exampleInputEmail1">Kategori</label>
                                                         <select class="form-control" name="kategori-barang-edit" id="kategori-barang-edit">
                                                             <option value="">-- Pilih Kategori --</option>
+                                                            <option value="__INVENTARIS__">Inventaris</option>
                                                             <?php foreach ($kategori as $k) : ?>
                                                                 <option value="<?= $k['ID_KATEGORI']; ?>"><?= $k['KATEGORI']; ?></option>
                                                             <?php endforeach; ?>

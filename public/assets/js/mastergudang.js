@@ -42,6 +42,89 @@ $(document).ready(function() {
         ]
     });
 
+        var isSuperAset = $('#tbl-daftar-aset').data('role') === 'super';
+        var asetColumns = [
+            { data: 'KODE_ASET', render: escapeText },
+            { data: 'NAMA_ASET', render: escapeText },
+            { data: 'KATEGORI_ASET', defaultContent: '', render: escapeText },
+            { data: 'SERIAL_NUMBER', defaultContent: '', render: escapeText },
+            { data: 'TGL_PEROLEHAN', render: escapeText },
+            { data: null, render: function(data, type, row) { if (type !== 'display') return (row.LOKASI_PENEMPATAN || '-') + ' ' + (row.PIC_PENGGUNA || '-'); return escapeText(row.LOKASI_PENEMPATAN || '-', type) + '<br><small>' + escapeText(row.PIC_PENGGUNA || '-', type) + '</small>'; } },
+            { data: 'KONDISI', render: escapeText },
+            { data: 'HARGA_PEROLEHAN', render: function(value, type) { if (type !== 'display' || !isSuperAset) return isSuperAset ? value : ''; return 'Rp ' + Number(value || 0).toLocaleString('id-ID'); } },
+            { data: 'AKUMULASI_PENYUSUTAN', render: function(value, type) { if (type !== 'display' || !isSuperAset) return isSuperAset ? value : ''; return 'Rp ' + Number(value || 0).toLocaleString('id-ID'); } },
+            { data: 'NILAI_BUKU', render: function(value, type) { if (type !== 'display' || !isSuperAset) return isSuperAset ? value : ''; return 'Rp ' + Number(value || 0).toLocaleString('id-ID'); } },
+            { data: 'STATUS_ASET', render: escapeText },
+            { data: 'aksi', orderable: false, searchable: false }
+        ];
+        var asetTable = $('#tbl-daftar-aset').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/master-gudang/inventaris/data',
+                type: 'POST',
+                headers: ajaxHeaders,
+                data: function(d) {
+                    d.kategori = $('#filter-aset-kategori').val();
+                    d.lokasi = $('#filter-aset-lokasi').val();
+                    d.kondisi = $('#filter-aset-kondisi').val();
+                    d.status = $('#filter-aset-status').val();
+                }
+            },
+            columns: asetColumns
+        });
+        $('#filter-aset-kategori, #filter-aset-lokasi, #filter-aset-kondisi, #filter-aset-status').on('change keyup', function() { asetTable.ajax.reload(null, false); });
+
+        $('#tbl-daftar-aset').on('click', '.btn-edit-aset', function() {
+            var id = $(this).data('id');
+            $.ajax({ url: '/master-gudang/inventaris/edit', type: 'POST', headers: ajaxHeaders, data: { id: id, mode: 'get' }, dataType: 'json' }).done(function(row) {
+                $('#edit-aset-id').val(row.ID_ASET); $('#edit-aset-lokasi').val(row.LOKASI_PENEMPATAN || '');
+                $('#edit-aset-pic').val(row.PIC_PENGGUNA || ''); $('#edit-aset-serial').val(row.SERIAL_NUMBER || '');
+                $('#edit-aset-kondisi').val(row.KONDISI || 'BAIK'); $('#edit-aset-masa').val(row.MASA_MANFAAT_BULAN || 0);
+                $('#edit-aset-residu').val(row.NILAI_RESIDU || 0); $('#edit-aset-keterangan').val(row.KETERANGAN || '');
+                $('#modal-edit-aset').modal('show');
+            });
+        });
+        $('#form-edit-aset').on('submit', function(e) {
+            e.preventDefault();
+            $.ajax({ url: '/master-gudang/inventaris/edit', type: 'POST', headers: ajaxHeaders, data: $(this).serialize(), dataType: 'json' }).done(function() {
+                $('#modal-edit-aset').modal('hide'); asetTable.ajax.reload(null, false);
+            }).fail(function(xhr) { Swal.fire('Gagal', (xhr.responseJSON || {}).message || 'Aset gagal diperbarui.', 'error'); });
+        });
+        $('#tbl-daftar-aset').on('click', '.btn-dispose-aset', function() {
+            var id = $(this).data('id');
+            Swal.fire({ title: 'Dispose aset?', text: 'Pilih kondisi akhir aset.', input: 'select', inputOptions: { RUSAK_BERAT: 'Rusak Berat', HILANG: 'Hilang', DIJUAL_DIHAPUS: 'Dijual/Dihapus' }, showCancelButton: true, confirmButtonText: 'Dispose' }).then(function(result) {
+                if (!result.isConfirmed) return;
+                $.ajax({ url: '/master-gudang/inventaris/dispose', type: 'POST', headers: ajaxHeaders, data: { id: id, kondisi: result.value }, dataType: 'json' }).done(function(response) {
+                    Swal.fire('Berhasil', response.message, 'success'); asetTable.ajax.reload(null, false);
+                }).fail(function(xhr) { Swal.fire('Gagal', (xhr.responseJSON || {}).message || 'Dispose gagal.', 'error'); });
+            });
+        });
+        $('#btn-saldo-awal-aset').on('click', function() {
+            if (!$('#saldo-aset-barang').hasClass('select2-hidden-accessible')) {
+                $('#saldo-aset-barang').select2({
+                    theme: 'bootstrap4',
+                    width: '100%',
+                    dropdownParent: $('#modal-saldo-awal-aset'),
+                    ajax: {
+                        url: '/master-gudang/cari-barang',
+                        type: 'POST',
+                        headers: ajaxHeaders,
+                        dataType: 'json',
+                        data: function(params) { return { q: params.term || '' }; },
+                        processResults: function(response) { return response; }
+                    }
+                });
+            }
+            $('#modal-saldo-awal-aset').modal('show');
+        });
+        $('#form-saldo-awal-aset').on('submit', function(e) {
+            e.preventDefault();
+            $.ajax({ url: '/master-gudang/inventaris/saldo-awal', type: 'POST', headers: ajaxHeaders, data: $(this).serialize(), dataType: 'json' }).done(function(response) {
+                $('#modal-saldo-awal-aset').modal('hide'); Swal.fire('Berhasil', response.message, 'success'); asetTable.ajax.reload(null, false);
+            }).fail(function(xhr) { Swal.fire('Gagal', (xhr.responseJSON || {}).message || 'Saldo awal gagal.', 'error'); });
+        });
+
     var mutationTable = $('#tbl-riwayat-mutasi').DataTable({
         processing: true,
         serverSide: true,
