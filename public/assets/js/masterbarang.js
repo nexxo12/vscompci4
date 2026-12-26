@@ -65,7 +65,12 @@ var masterBarangTable = $('#tbl-masterbarang').DataTable({
     }
 
 function showBarangTotalModal() {
-    // $('#tbl-masterbarang-total-modal').DataTable().destroy();
+    function renderHarga(data, type) {
+        return type === 'display' || type === 'filter'
+            ? 'Rp ' + Math.round(Number(data)).toLocaleString('id-ID')
+            : Number(data);
+    }
+
     $('#modal-barang-total-modal').modal('show');
     $('#tbl-masterbarang-total-modal').DataTable({
             destroy: true,    
@@ -73,7 +78,7 @@ function showBarangTotalModal() {
             serverSide: true,
             ajax: '/master/showBarangbyStok',
             type: 'POST',
-            order: [[1, 'asc']],
+            order: [[2, 'asc']],
             pageLength: -1,
             lengthChange: false,  // Menghilangkan dropdown "Show entries"
             searching: false,     // Mematikan fungsi pencarian secara sistem
@@ -82,18 +87,42 @@ function showBarangTotalModal() {
             {
                 extend: 'excelHtml5',
                 text: '<i class="mdi mdi-file-excel-box"></i> Export Excel',
-                className: 'btn btn-success btn-sm mr-2'
+                className: 'btn btn-success btn-sm mr-2',
+                footer: true,
+                exportOptions: {
+                    orthogonal: 'export',
+                    format: {
+                        footer: function(data, column) {
+                            return column === 7 ? data.replace(/[^\d-]/g, '') : data;
+                        }
+                    }
+                }
             },
             {
                 extend: 'pdfHtml5',
                 text: '<i class="mdi mdi-file-pdf-box"></i> Export PDF',
-                className: 'btn btn-danger btn-sm'
+                className: 'btn btn-danger btn-sm',
+                footer: true,
+                orientation: 'landscape',
+                exportOptions: {
+                    orthogonal: 'display'
+                },
+                customize: function(doc) {
+                    doc.defaultStyle.fontSize = 8;
+                }
             }
             ],
 
             dom: "<'row mb-2'<'col-sm-12'B>>" + 
                  "tr" +
                  "<'row'<'col-sm-12'i>>",
+            footerCallback: function() {
+                var api = this.api();
+                var total = api.column(7).data().reduce(function(sum, value) {
+                    return sum + Number(value);
+                }, 0);
+                $(api.column(7).footer()).text('Rp ' + Math.round(total).toLocaleString('id-ID'));
+            },
             columns: [
                 {
                     data: 'nomor', orderable: false
@@ -102,10 +131,10 @@ function showBarangTotalModal() {
                     data: 'ID_BARANG',
                 },
                 {
-                    data: 'NAMA_BARANG'
+                    data: 'NAMA_BARANG', name: 'NAMA_BARANG_URUT'
                 },
                 {
-                    data: 'KATEGORI'
+                    data: 'KATEGORI', defaultContent: '-'
                 },
                 {
                     data: 'SATUAN'
@@ -113,8 +142,16 @@ function showBarangTotalModal() {
                 {
                     data: 'STOK'
                 },
-
-
+                {
+                    data: 'HARGA_BELI_MASTER',
+                    className: 'text-right',
+                    render: renderHarga
+                },
+                {
+                    data: 'TOTAL_HARGA',
+                    className: 'text-right',
+                    render: renderHarga
+                }
             ]
         });
 }

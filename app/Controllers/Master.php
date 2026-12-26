@@ -141,7 +141,14 @@ class Master extends BaseController
 
 	public function showBarangbyStok()
 	{
-		$viewdata = $this->masterbarang->table('master_barang')->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, STOK, master_barang.SATUAN')->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI')->where('master_barang.STOK >', 0)->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)->orderBy('master_barang.NAMA_BARANG', 'DESC');
+		$viewdata = $this->masterbarang->table('master_barang')
+			->select('master_barang.ID_BARANG, kategori.KATEGORI, NAMA_BARANG, STOK, master_barang.SATUAN')
+			->select("REGEXP_REPLACE(master_barang.NAMA_BARANG, '^[^[:alnum:]]+', '') AS NAMA_BARANG_URUT", false)
+			->select('COALESCE(master_barang.HARGA_BELI_MASTER, 0) AS HARGA_BELI_MASTER', false)
+			->select('COALESCE(master_barang.STOK, 0) * COALESCE(master_barang.HARGA_BELI_MASTER, 0) AS TOTAL_HARGA', false)
+			->join('kategori', 'kategori.ID_KATEGORI = master_barang.ID_KATEGORI', 'left')
+			->where('master_barang.STOK >', 0)
+			->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false);
 		return DataTable::of($viewdata)->addNumbering('nomor')->toJson(true);
 	}
 

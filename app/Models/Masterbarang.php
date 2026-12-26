@@ -37,7 +37,7 @@ class Masterbarang extends Model
 
     public function showModalBarangbyStok()
     {
-        return $this->selectSum('G_TOTAL')
+        return $this->select('COALESCE(SUM(COALESCE(STOK, 0) * COALESCE(HARGA_BELI_MASTER, 0)), 0) AS G_TOTAL', false)
             ->where('STOK >', 0)
             ->where('NOT ' . barang_aset_murni_condition('master_barang'), null, false)
             ->findAll();

@@ -19,7 +19,7 @@
                         <a class="dropdown-item" href="<?= site_url('user/setting'); ?>"><i class="mdi mdi-settings m-r-5 text-muted"></i> Setting User</a>
                     <?php endif; ?>
                     <div class="dropdown-divider"></div>
-                    <a class="dropdown-item" href="<?php echo base_url('auth/logout'); ?>"><i class="mdi mdi-logout m-r-5 text-muted"></i> Logout</a>
+                    <a class="dropdown-item" href="<?php echo base_url('auth/logout'); ?>" onclick="try{localStorage.removeItem('draft_input_penjualan_vsk');}catch(e){}"><i class="mdi mdi-logout m-r-5 text-muted"></i> Logout</a>
                 </div>
             </li>
 

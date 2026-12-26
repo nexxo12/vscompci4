@@ -316,7 +316,7 @@ $masterIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
                                     </div>
                                     <div class="modal-body">
                                         <div class="table-responsive" style="margin-top: 0 !important; padding-top: 0 !important;">
-                                            <table class="table table-bordered table-striped  w-100" id="tbl-masterbarang-total-modal" width="100%" style="width: 100%;">
+                                            <table class="table table-bordered table-striped  w-100" id="tbl-masterbarang-total-modal" width="100%" style="width: 100%; min-width: 1000px;">
                                                 <thead>
                                                     <tr>
                                                         <th>No</th>
@@ -325,10 +325,24 @@ $masterIsKasir = strtolower(trim((string) session()->get('LEVEL'))) === 'kasir';
                                                         <th>Kategori</th>
                                                         <th>Satuan</th>
                                                         <th>Stok</th>
+                                                        <th>Harga Beli Master</th>
+                                                        <th>Total Harga</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody id="">
                                                 </tbody>
+                                                <tfoot>
+                                                    <tr>
+                                                        <th></th>
+                                                        <th></th>
+                                                        <th></th>
+                                                        <th></th>
+                                                        <th></th>
+                                                        <th></th>
+                                                        <th>Total Keseluruhan</th>
+                                                        <th></th>
+                                                    </tr>
+                                                </tfoot>
                                             </table>
                                         </div>
 

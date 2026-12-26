@@ -13,14 +13,30 @@ $(document).ready(function() {
         'catatan',        
     ];
 
+    // Tanggal hari ini (WIB) dari form; field tanggal hanya dipulihkan jika draft dibuat hari ini
+    function tanggalHariIni() {
+        return new Date(new Date().getTime() + 7 * 60 * 60 * 1000).toISOString().split('T')[0];
+    }
+    const fieldTanggal = ['tanggal', 'tanggal-jatuhtempo'];
+
     // 2. Fungsi memulihkan data ke dalam input saat halaman dibuka
     function muatDraftPenjualan() {
         let savedData = localStorage.getItem(STORAGE_KEY);
         if (!savedData) return;
 
-        let data = JSON.parse(savedData);
+        let data;
+        try {
+            data = JSON.parse(savedData);
+        } catch (e) {
+            localStorage.removeItem(STORAGE_KEY);
+            return;
+        }
+        let draftHariIni = data._tgl_draft === tanggalHariIni();
         daftarField.forEach(function(fieldName) {
             if (fieldName === 'alamat' && String($('#customer').val()) !== '1') {
+                return;
+            }
+            if (fieldTanggal.indexOf(fieldName) !== -1 && !draftHariIni) {
                 return;
             }
             if (data[fieldName] !== undefined && data[fieldName] !== '') {
@@ -30,6 +46,16 @@ $(document).ready(function() {
                 }
             }
         });
+        pastikanJatemValid();
+    }
+
+    // JaTem tidak boleh lebih awal dari tanggal transaksi
+    function pastikanJatemValid() {
+        let tgl = $('[name="tanggal"]').val();
+        let jatem = $('[name="tanggal-jatuhtempo"]');
+        if (jatem.length && tgl && (!jatem.val() || jatem.val() < tgl)) {
+            jatem.val(tanggalHariIni() > tgl ? tanggalHariIni() : tgl).trigger('change');
+        }
     }
 
     // 3. Fungsi menyimpan setiap perubahan ketikan ke localStorage
@@ -41,6 +67,7 @@ $(document).ready(function() {
                 data[fieldName] = $el.val();
             }
         });
+        data._tgl_draft = tanggalHariIni();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
 
