@@ -50,6 +50,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->post('/stock-opname/(:num)/approve', 'KartuStok::approveOpname/$1');
 	$routes->post('/stock-opname/(:num)/reject', 'KartuStok::rejectOpname/$1');
 	$routes->post('/master-gudang/stok', 'MasterGudang::stokData');
+	$routes->post('/master-gudang/retur', 'MasterGudang::returData');
 	$routes->post('/master-gudang/mutasi', 'MasterGudang::mutasiData');
 	$routes->post('/master-gudang/cari-barang', 'MasterGudang::cariBarang');
 	$routes->post('/master-gudang/sinkronisasi-stok', 'MasterGudang::sinkronisasiStok');

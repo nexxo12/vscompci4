@@ -1,5 +1,11 @@
 # Projek Admin VSKomputer with CI4
 
+## Persediaan RMA pada neraca
+
+Jalankan `php spark migrate` setelah memperbarui aplikasi. Sub-akun persediaan RMA / rusak dihitung dari stok Gudang Retur dikalikan harga beli master saat ini dan ditambahkan sekali ke total aset. Nilai ini bukan posisi historis berdasarkan tanggal cut-off; tinjau kembali nilai barang rusak bila diperlukan.
+
+Arsip neraca yang dibuat sebelum fitur ini tetap mempertahankan total sebelumnya dan memiliki nilai RMA awal nol.
+
 <!-- ## What is CodeIgniter?
 
 CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.

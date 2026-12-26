@@ -2,6 +2,13 @@ $(document).ready(function() {
     var ajaxHeaders = {
         "X-Requested-With": "XMLHttpRequest"
     };
+    $('#btn-detail-gudang-retur').on('click', function() {
+        showDaftarBarangModal('#modal-barang-retur', '#tbl-barang-retur', {
+            url: '/master-gudang/retur',
+            type: 'POST',
+            headers: ajaxHeaders
+        });
+    });
     var escapeText = function(value, type) {
         if (type !== 'display') return value;
         return $('<div>').text(value == null ? '' : value).html();

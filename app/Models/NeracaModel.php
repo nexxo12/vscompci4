@@ -19,6 +19,7 @@ class NeracaModel extends Model
         'kas_marketplace',
         'piutang_usaha',
         'persediaan_barang',
+        'persediaan_rma',
         'biaya_dibayar_dimuka',
         'aset_tetap',
         'akumulasi_penyusutan',
@@ -54,6 +55,7 @@ class NeracaModel extends Model
                 'aset_tetap'          => 0,
                 'akumulasi_penyusutan' => 0,
                 'persediaan_barang'   => 0,
+                'persediaan_rma'      => 0,
                 'piutang_usaha'       => 0,
                 'utang_usaha'         => 0,
                 'utang_pemegang_saham' => 0,
@@ -92,6 +94,7 @@ class NeracaModel extends Model
             ->getRowArray();
         // === AKHIR PERUBAHAN ===
         $persediaan = (float) ($rowPersediaan['total_persediaan'] ?? 0);
+        $persediaanRma = (float) (new GudangReturModel($db))->ringkasan()['TOTAL_VALUASI'];
 
         // 2. PIUTANG USAHA (dari inv_penjualan mulai 1 Okt 2026 s/d tanggal cut-off)
         // === DIPERBARUI: Tambahkan filter TGL_TRX >= $tanggalMulaiPt ===
@@ -246,6 +249,7 @@ class NeracaModel extends Model
             'aset_tetap'           => $asetTetap,
             'akumulasi_penyusutan' => round($akumulasiPenyusutan),
             'persediaan_barang'   => $persediaan,
+            'persediaan_rma'      => $persediaanRma,
             'piutang_usaha'       => $piutangUsaha,
             'utang_usaha'         => $utangUsaha,
             'laba_penjualan'      => $labaPenjualan,

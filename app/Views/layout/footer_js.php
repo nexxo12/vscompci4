@@ -21,7 +21,8 @@
 <script src="/assets/js/jquery.scrollTo.min.js"></script>
 <?php $masterBarangJsPath = FCPATH . 'assets/js/masterbarang.js'; ?>
 <script src="/assets/js/masterbarang.js?v=<?= is_file($masterBarangJsPath) ? (int) filemtime($masterBarangJsPath) : 1; ?>"></script>
-<script src="/assets/js/mastergudang.js"></script>
+<?php $masterGudangJsPath = FCPATH . 'assets/js/mastergudang.js'; ?>
+<script src="/assets/js/mastergudang.js?v=<?= is_file($masterGudangJsPath) ? (int) filemtime($masterGudangJsPath) : 1; ?>"></script>
 <script src="/assets/js/returnservice.js"></script>
 <script src="/assets/js/suratjalan.js"></script>
 <script src="/assets/js/pembelian.js"></script>

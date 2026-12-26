@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\GudangReturModel;
 use Hermawan\DataTables\DataTable;
 
 class MasterGudang extends BaseController
@@ -11,16 +12,15 @@ class MasterGudang extends BaseController
         $db = \Config\Database::connect();
         $summary = [];
 
-        foreach ([1, 2, 3] as $warehouseId) {
-            $summary[$warehouseId] = $db->table('stok_gudang sg')
-                ->select('COUNT(CASE WHEN sg.STOK > 0 THEN 1 END) AS TOTAL_SKU', false)
-                ->select('COALESCE(SUM(sg.STOK), 0) AS TOTAL_UNIT', false)
-                ->select('COALESCE(SUM(sg.STOK * mb.HARGA_BELI_MASTER), 0) AS TOTAL_VALUASI', false)
-                ->join('master_barang mb', 'mb.ID_BARANG = sg.ID_BARANG')
-                ->where('sg.ID_GUDANG', $warehouseId)
-                ->get()
-                ->getRowArray();
-        }
+        $summary[1] = $db->table('stok_gudang sg')
+            ->select('COUNT(CASE WHEN sg.STOK > 0 THEN 1 END) AS TOTAL_SKU', false)
+            ->select('COALESCE(SUM(sg.STOK), 0) AS TOTAL_UNIT', false)
+            ->select('COALESCE(SUM(sg.STOK * mb.HARGA_BELI_MASTER), 0) AS TOTAL_VALUASI', false)
+            ->join('master_barang mb', 'mb.ID_BARANG = sg.ID_BARANG')
+            ->where('sg.ID_GUDANG', 1)
+            ->get()
+            ->getRowArray();
+        $summary[2] = (new GudangReturModel($db))->ringkasan();
         $summary[3] = $db->table('aset_inventaris ai')
             ->select('COUNT(DISTINCT ai.ID_BARANG) AS TOTAL_SKU', false)
             ->select('COALESCE(COUNT(CASE WHEN ai.STATUS_ASET="AKTIF" THEN 1 END),0) AS TOTAL_UNIT', false)
@@ -86,6 +86,22 @@ class MasterGudang extends BaseController
                 return (float) ((int) $row->STOK * (float) ($row->HARGA_BELI_MASTER ?? 0));
             })
             ->toJson(true);
+    }
+
+    public function returData()
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setStatusCode(403)->setJSON(['status' => 'error', 'message' => 'Akses AJAX diperlukan.']);
+        }
+
+        $builder = (new GudangReturModel())->stokRetur()
+            ->select('sg.ID_BARANG, mb.NAMA_BARANG, k.KATEGORI, mb.SATUAN, sg.STOK')
+            ->select("REGEXP_REPLACE(mb.NAMA_BARANG, '^[^[:alnum:]]+', '') AS NAMA_BARANG_URUT", false)
+            ->select('COALESCE(mb.HARGA_BELI_MASTER, 0) AS HARGA_BELI_MASTER', false)
+            ->select('sg.STOK * COALESCE(mb.HARGA_BELI_MASTER, 0) AS TOTAL_HARGA', false)
+            ->join('kategori k', 'k.ID_KATEGORI = mb.ID_KATEGORI', 'left');
+
+        return DataTable::of($builder)->addNumbering('nomor')->toJson(true);
     }
 
     public function mutasiData()

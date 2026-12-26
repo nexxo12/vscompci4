@@ -7,6 +7,7 @@ $default = [
     'kas_marketplace'          => 0,
     'piutang_usaha'            => 0,
     'persediaan_barang'        => 0,
+    'persediaan_rma'           => 0,
     'biaya_dibayar_dimuka'     => 0,
     'aset_tetap'               => 0,
     'akumulasi_penyusutan'     => 0,
@@ -25,7 +26,7 @@ $default = [
 
 $n               = array_merge($default, $neraca ?? []);
 $totalKas        = $n['kas_tunai'] + $n['kas_bank'] + $n['kas_marketplace'];
-$totalAsetLancar = $totalKas + $n['piutang_usaha'] + $n['persediaan_barang'] + $n['biaya_dibayar_dimuka'];
+$totalAsetLancar = $totalKas + $n['piutang_usaha'] + $n['persediaan_barang'] + $n['persediaan_rma'] + $n['biaya_dibayar_dimuka'];
 $asetTetapBersih = $n['aset_tetap'] - $n['akumulasi_penyusutan'];
 $totalLiabilitas = $n['utang_usaha'] + $n['utang_pajak'] + $n['utang_biaya_operasional'] + $n['utang_pemegang_saham'];
 $totalEkuitas    = $n['modal_disetor'] + $n['laba_ditahan'] + $n['laba_tahun_berjalan'] - $n['dividen_interim'];
@@ -278,8 +279,12 @@ $tglCetak        = date('d F Y', strtotime($n['tanggal_cutoff']));
                             <td class="text-right"><?= number_format($n['piutang_usaha'], 0, ',', '.') ?></td>
                         </tr>
                         <tr>
-                            <td>Persediaan Barang Dagang</td>
+                            <td>Persediaan Barang Dagang (Gudang Utama)</td>
                             <td class="text-right"><?= number_format($n['persediaan_barang'], 0, ',', '.') ?></td>
+                        </tr>
+                        <tr class="sub-item">
+                            <td>Persediaan RMA / Rusak</td>
+                            <td class="text-right"><?= number_format($n['persediaan_rma'], 0, ',', '.') ?></td>
                         </tr>
                         <tr>
                             <td>Biaya Dibayar Dimuka</td>

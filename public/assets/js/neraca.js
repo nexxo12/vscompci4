@@ -15,11 +15,12 @@ $(document).ready(function() {
 
         let piutang        = parseFloat($('#piutang_usaha').val()) || 0;
         let persediaan     = parseFloat($('#persediaan_barang').val()) || 0;
+        let persediaanRma  = parseFloat($('#persediaan_rma').val()) || 0;
         let biayaDimuka    = parseFloat($('#biaya_dibayar_dimuka').val()) || 0;
         let asetTetap      = parseFloat($('#aset_tetap').val()) || 0;
         let akumPenyusutan = parseFloat($('#akumulasi_penyusutan').val()) || 0;
 
-        let totalAset = (subtotalKas + piutang + persediaan + biayaDimuka) + (asetTetap - akumPenyusutan);
+        let totalAset = (subtotalKas + piutang + persediaan + persediaanRma + biayaDimuka) + (asetTetap - akumPenyusutan);
 
         let utangUsaha     = parseFloat($('#utang_usaha').val()) || 0;
         let utangPajak     = parseFloat($('#utang_pajak').val()) || 0;
@@ -77,6 +78,7 @@ $(document).ready(function() {
                         $('#kas_marketplace').val(d.kas_marketplace);
                         $('#piutang_usaha').val(d.piutang_usaha);
                         $('#persediaan_barang').val(d.persediaan_barang);
+                        $('#persediaan_rma').val(d.persediaan_rma);
                         $('#biaya_dibayar_dimuka').val(d.biaya_dibayar_dimuka);
                         $('#aset_tetap').val(d.aset_tetap);
                         $('#akumulasi_penyusutan').val(d.akumulasi_penyusutan);
@@ -97,6 +99,7 @@ $(document).ready(function() {
                         if (refreshAuto && !isLocked) {
                             $('#piutang_usaha').val(res.auto.piutang_usaha);
                             $('#persediaan_barang').val(res.auto.persediaan_barang);$('#aset_tetap').val(res.auto.aset_tetap);$('#akumulasi_penyusutan').val(res.auto.akumulasi_penyusutan);
+                            $('#persediaan_rma').val(res.auto.persediaan_rma);
                             $('#utang_usaha').val(res.auto.utang_usaha);
                             $('#utang_pemegang_saham').val(res.auto.utang_pemegang_saham);
                             $('#modal_disetor').val(res.auto.modal_disetor);
@@ -115,6 +118,7 @@ $(document).ready(function() {
 
                         $('#piutang_usaha').val(res.auto.piutang_usaha);
                         $('#persediaan_barang').val(res.auto.persediaan_barang);$('#aset_tetap').val(res.auto.aset_tetap);$('#akumulasi_penyusutan').val(res.auto.akumulasi_penyusutan);
+                        $('#persediaan_rma').val(res.auto.persediaan_rma);
                         $('#utang_usaha').val(res.auto.utang_usaha);
                         $('#modal_disetor').val(res.auto.modal_disetor);
                         $('#laba_ditahan').val(res.auto.laba_ditahan);
@@ -194,6 +198,9 @@ $(document).ready(function() {
                         muatDataPeriode($('#tanggal_cutoff').val());
                     }
                 }
+            },
+            error: function(xhr) {
+                alert((xhr.responseJSON || {}).message || 'Gagal menyimpan laporan neraca.');
             }
         });
     }

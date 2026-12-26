@@ -97,6 +97,14 @@ class Neraca extends BaseController
 				]);
 			}
 
+			$persediaanRmaInput = $this->request->getPost('persediaan_rma');
+			if (!is_scalar($persediaanRmaInput) || !is_numeric($persediaanRmaInput) || !is_finite((float) $persediaanRmaInput)) {
+				return $this->response->setStatusCode(422)->setJSON([
+					'status'  => 'error',
+					'message' => 'Nilai persediaan RMA / rusak wajib berupa angka. Muat ulang halaman jika kolom belum tersedia.',
+				]);
+			}
+
 			// Cek jika laporan sudah berstatus Terkunci
 			if (!empty($idNeraca)) {
 				$lama = $this->neracaModel->find($idNeraca);
@@ -113,6 +121,7 @@ class Neraca extends BaseController
 			$kasMarketplace    = (float) $this->request->getPost('kas_marketplace');
 			$piutangUsaha      = (float) $this->request->getPost('piutang_usaha');
 			$persediaan        = (float) $this->request->getPost('persediaan_barang');
+			$persediaanRma     = (float) $persediaanRmaInput;
 			$biayaDimuka       = (float) $this->request->getPost('biaya_dibayar_dimuka');
 
 			$asetTetap         = (float) $this->request->getPost('aset_tetap');
@@ -128,7 +137,7 @@ class Neraca extends BaseController
 			$labaTahunBerjalan = (float) $this->request->getPost('laba_tahun_berjalan');
 			$dividenInterim    = (float) $this->request->getPost('dividen_interim');
 
-			$totalAset              = ($kasTunai + $kasBank + $kasMarketplace + $piutangUsaha + $persediaan + $biayaDimuka) + ($asetTetap - $akumPenyusutan);
+			$totalAset              = ($kasTunai + $kasBank + $kasMarketplace + $piutangUsaha + $persediaan + $persediaanRma + $biayaDimuka) + ($asetTetap - $akumPenyusutan);
 			$totalLiabilitasEkuitas = ($utangUsaha + $utangPajak + $utangBiayaOps + $utangPemegangSaham)
 				+ ($modalDisetor + $labaDitahan + $labaTahunBerjalan - $dividenInterim);
 
@@ -148,6 +157,7 @@ class Neraca extends BaseController
 				'kas_marketplace'          => $kasMarketplace,
 				'piutang_usaha'            => $piutangUsaha,
 				'persediaan_barang'        => $persediaan,
+				'persediaan_rma'           => $persediaanRma,
 				'biaya_dibayar_dimuka'     => $biayaDimuka,
 				'aset_tetap'               => $asetTetap,
 				'akumulasi_penyusutan'     => $akumPenyusutan,

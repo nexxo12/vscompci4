@@ -81,6 +81,9 @@ $formatRupiah = static function ($amount): string {
                                                 <h5 class="text-warning"><?= esc($formatRupiah($summary[2]['TOTAL_VALUASI'] ?? 0)); ?></h5>
                                             </div>
                                         </div>
+                                        <div class="text-right mt-3">
+                                            <button type="button" class="btn btn-primary btn-sm" id="btn-detail-gudang-retur" style="font-size: 11px; padding: 2px 8px; white-space: nowrap;">Lihat Detail &gt;&gt;</button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -288,6 +291,7 @@ $formatRupiah = static function ($amount): string {
             </div>
         </div>
     <?php endif; ?>
+    <?= view('master/modalDaftarBarang', ['modalId' => 'modal-barang-retur', 'tableId' => 'tbl-barang-retur']) ?>
     <div class="modal fade" id="modal-mutasi-gudang" tabindex="-1" role="dialog" aria-labelledby="modal-mutasi-gudang-title" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
             <div class="modal-content">

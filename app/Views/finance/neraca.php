@@ -150,9 +150,17 @@
                                             </div>
 
                                             <div class="form-group row">
-                                                <label class="col-sm-6 col-form-label">Persediaan Barang Dagang <span class="badge badge-soft-info">Auto DB</span></label>
+                                                <label class="col-sm-6 col-form-label">Persediaan Barang Dagang (Gudang Utama) <span class="badge badge-soft-info">Auto DB</span></label>
                                                 <div class="col-sm-6">
                                                     <input type="number" step="any" class="form-control text-right input-aset" name="persediaan_barang" id="persediaan_barang" value="<?= $auto['persediaan_barang'] ?>">
+                                                </div>
+                                            </div>
+
+                                            <div class="form-group row">
+                                                <label class="col-sm-6 col-form-label pl-4">Sub-akun: Persediaan RMA / Rusak <span class="badge badge-soft-info">Auto DB</span></label>
+                                                <div class="col-sm-6">
+                                                    <input type="number" step="any" class="form-control text-right input-aset" name="persediaan_rma" id="persediaan_rma" value="<?= $auto['persediaan_rma'] ?>">
+                                                    <small class="text-muted">Berdasarkan stok dan harga beli master saat ini, bukan posisi historis cut-off.</small>
                                                 </div>
                                             </div>
 
@@ -328,7 +336,8 @@
     </div>
     <!-- END wrapper -->
     <?= $this->include('layout/footer_js'); ?>
-    <script src="/assets/js/neraca.js"></script>
+    <?php $neracaJsPath = FCPATH . 'assets/js/neraca.js'; ?>
+    <script src="/assets/js/neraca.js?v=<?= is_file($neracaJsPath) ? (int) filemtime($neracaJsPath) : 1; ?>"></script>
 </body>
 
 </html>

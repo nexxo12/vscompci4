@@ -65,18 +65,22 @@ var masterBarangTable = $('#tbl-masterbarang').DataTable({
     }
 
 function showBarangTotalModal() {
+    showDaftarBarangModal('#modal-barang-total-modal', '#tbl-masterbarang-total-modal', '/master/showBarangbyStok');
+}
+
+function showDaftarBarangModal(modalSelector, tableSelector, ajaxOptions) {
     function renderHarga(data, type) {
         return type === 'display' || type === 'filter'
             ? 'Rp ' + Math.round(Number(data)).toLocaleString('id-ID')
             : Number(data);
     }
 
-    $('#modal-barang-total-modal').modal('show');
-    $('#tbl-masterbarang-total-modal').DataTable({
+    $(modalSelector).modal('show');
+    $(tableSelector).DataTable({
             destroy: true,    
             processing: false,
             serverSide: true,
-            ajax: '/master/showBarangbyStok',
+            ajax: ajaxOptions,
             type: 'POST',
             order: [[2, 'asc']],
             pageLength: -1,
