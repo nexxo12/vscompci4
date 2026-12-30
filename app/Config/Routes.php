@@ -63,6 +63,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/master-gudang/inventaris/cetak/(:num)', 'MasterGudang::cetakAset/$1');
 	$routes->get('/transaksi/penjualan', 'Transaksi::penjualan');
 	$routes->get('/transaksi/proforma', 'Transaksi::proforma');
+	$routes->get('/transaksi/suratjalan/export-service-proses', 'Transaksi::exportSuratJalanServiceProses');
 	$routes->get('/master_customer', 'Master::customer');
 	$routes->get('/master_supplier', 'Master::supplier');
 	$routes->get('/laporan/penjualan', 'Finance::laporan_penjualan');

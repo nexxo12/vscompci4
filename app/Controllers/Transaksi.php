@@ -1433,6 +1433,15 @@ class Transaksi extends BaseController
 		]);
 	}
 
+	public function exportSuratJalanServiceProses()
+	{
+		if (!session()->get('isLoggedIn')) {
+			return $this->response->setStatusCode(401)->setJSON(['message' => 'Silakan login terlebih dahulu.']);
+		}
+
+		return $this->response->setJSON($this->suratjalan->exportServiceProses());
+	}
+
 	public function view_daftar_suratjalan()
 	{
 		$type = $this->request->getGet('surat_type');

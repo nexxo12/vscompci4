@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css" integrity="sha384-zCbKRCUGaJDkqS1kPbPd7TveP5iyJE0EjAuZQTgFLD2ylzuqKfdKlfG/eSrtxUkn" crossorigin="anonymous">
 <link href="/assets/css/icons.css" rel="stylesheet" type="text/css">
 <link href="/assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="/assets/css/logo-loader.css" rel="stylesheet" type="text/css">
 
 <!-- Plugins css -->
 <link href="/assets/plugins/timepicker/tempusdominus-bootstrap-4.css" rel="stylesheet" />

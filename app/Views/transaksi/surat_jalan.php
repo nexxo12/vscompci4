@@ -238,7 +238,9 @@
                                                         </tr>
                                                     </thead>
                                                     <tbody id="tbl-body-item-suratjalan-pengiriman">
-                                                        <tr><td colspan="5" class="text-center text-muted">Belum ada barang ditambahkan.</td></tr>
+                                                        <tr>
+                                                            <td colspan="5" class="text-center text-muted">Belum ada barang ditambahkan.</td>
+                                                        </tr>
                                                     </tbody>
                                                 </table>
                                             </div>
@@ -430,6 +432,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" class="btn btn-success" id="btn-export-suratjalan-proses"><i class="mdi mdi-file-excel-box"></i> Export Data Status Proses</button>
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
                 </div>
             </div>

@@ -54,6 +54,16 @@ class SuratJalan extends Model
             ->findAll();
     }
 
+    public function exportServiceProses(): array
+    {
+        return $this->select('SURAT_NOMOR, SURAT_TANGGAL, SURAT_KEPADA, SURAT_BARANG, SURAT_KERUSAKAN, SURAT_STATUS, SURAT_TGL_TERIMA')
+            ->where('SURAT_TYPE', 'Service')
+            ->where('SURAT_STATUS', 'Proses')
+            ->orderBy('SURAT_TANGGAL', 'DESC')
+            ->orderBy('ID_SURAT', 'DESC')
+            ->findAll();
+    }
+
     public function printSuratJalanService(mixed $nomor)
     {
         return $this->select('*')->where('SURAT_NOMOR', $nomor)->findAll();

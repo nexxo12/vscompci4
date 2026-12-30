@@ -24,7 +24,8 @@
 <?php $masterGudangJsPath = FCPATH . 'assets/js/mastergudang.js'; ?>
 <script src="/assets/js/mastergudang.js?v=<?= is_file($masterGudangJsPath) ? (int) filemtime($masterGudangJsPath) : 1; ?>"></script>
 <script src="/assets/js/returnservice.js"></script>
-<script src="/assets/js/suratjalan.js"></script>
+<?php $suratJalanJsPath = FCPATH . 'assets/js/suratjalan.js'; ?>
+<script src="/assets/js/suratjalan.js?v=<?= is_file($suratJalanJsPath) ? (int) filemtime($suratJalanJsPath) : 1; ?>"></script>
 <script src="/assets/js/pembelian.js"></script>
 <script src="/assets/js/bukukas.js"></script>
 <script src="/assets/js/karyawan.js"></script>

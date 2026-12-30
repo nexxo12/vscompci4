@@ -175,6 +175,73 @@ $("#btn-suratjalan-service").click(function(event) {
         });
 });
 
+$('#btn-export-suratjalan-proses').on('click', function() {
+    var button = $(this);
+    if (!$.fn.DataTable || !$.fn.dataTable.ext.buttons || !$.fn.dataTable.ext.buttons.excelHtml5 ||
+        !$.fn.dataTable.ext.buttons.excelHtml5.available() || !window.JSZip) {
+        alert('Export Excel tidak tersedia. Muat ulang halaman dan coba lagi.');
+        return;
+    }
+
+    button.prop('disabled', true);
+    $.ajax({
+        url: '/transaksi/suratjalan/export-service-proses',
+        type: 'GET',
+        dataType: 'json',
+        success: function(rows) {
+            if (!Array.isArray(rows)) {
+                alert('Data export surat jalan tidak valid.');
+                return;
+            }
+            if (rows.length === 0) {
+                alert('Tidak ada surat jalan service berstatus Proses untuk diexport.');
+                return;
+            }
+
+            var table = $('<table><thead><tr><th>No. Surat</th><th>Tanggal</th><th>Kepada</th><th>Barang</th><th>Kerusakan</th><th>Status</th><th>Tanggal Terima</th></tr></thead></table>');
+            var container = $('<div hidden></div>').append(table).appendTo('body');
+            var exportTable;
+            try {
+                exportTable = table.DataTable({
+                    data: rows,
+                    dom: 'B',
+                    columns: [
+                        { data: 'SURAT_NOMOR', defaultContent: '' },
+                        { data: 'SURAT_TANGGAL', defaultContent: '' },
+                        { data: 'SURAT_KEPADA', defaultContent: '' },
+                        { data: 'SURAT_BARANG', defaultContent: '' },
+                        { data: 'SURAT_KERUSAKAN', defaultContent: '' },
+                        { data: 'SURAT_STATUS', defaultContent: '' },
+                        { data: 'SURAT_TGL_TERIMA', defaultContent: '' }
+                    ],
+                    columnDefs: [{ targets: '_all', render: $.fn.dataTable.render.text() }],
+                    buttons: [{
+                        extend: 'excelHtml5',
+                        title: 'Daftar Surat Jalan Service Proses',
+                        filename: 'surat-jalan-service-proses'
+                    }]
+                });
+                exportTable.button(0).trigger();
+            } catch (error) {
+                console.error('Gagal membuat export Excel surat jalan:', error);
+                alert('Gagal membuat export Excel surat jalan.');
+            } finally {
+                if (exportTable) {
+                    exportTable.destroy();
+                }
+                container.remove();
+            }
+        },
+        error: function(xhr) {
+            console.error('Gagal mengambil data export surat jalan:', xhr.status, xhr.responseText);
+            alert('Gagal mengambil data export surat jalan. Silakan coba lagi.');
+        },
+        complete: function() {
+            button.prop('disabled', false);
+        }
+    });
+});
+
 $('#btn-cari-invoice-suratjalan').on('click', function() {
             $('#ModalInvoiceSuratJalan').modal('show');
             if ($.fn.DataTable.isDataTable('#tbl-invoice-suratjalan')) {
