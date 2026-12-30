@@ -58,6 +58,14 @@
                         <span>Master Barang</span>
                     </a>
                 </li>
+                <?php if ($sidebarIsSuper) : ?>
+                <li>
+                    <a href="/katalog-website" class="waves-effect">
+                        <i class="mdi mdi-web"></i>
+                        <span>Katalog Website</span>
+                    </a>
+                </li>
+                <?php endif; ?>
                 <li>
                     <a href="/master_customer" class="waves-effect">
                         <i class="mdi mdi-account-multiple-plus"></i>

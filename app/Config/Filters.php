@@ -75,6 +75,13 @@ class Filters extends BaseConfig
 	 * @var array
 	 */
 	public $filters = [
+		'csrf' => [
+			'before' => [
+				'katalog-website/*',
+				'katalogwebsite/*',
+				'KatalogWebsite/*',
+			],
+		],
 		'super' => [
 			'before' => [
 				'finance/*',
@@ -95,6 +102,12 @@ class Filters extends BaseConfig
 				'user/create',
 				'user/update',
 				'user/delete',
+				'katalog-website',
+				'katalog-website/*',
+				'katalogwebsite',
+				'katalogwebsite/*',
+				'KatalogWebsite',
+				'KatalogWebsite/*',
 			],
 		],
 	];

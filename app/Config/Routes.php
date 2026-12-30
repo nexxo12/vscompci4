@@ -125,6 +125,16 @@ $routes->get('/Transaksi/view_daftar_suratjalan', 'Transaksi::view_daftar_suratj
 
 $routes->get('/master_barang', 'Master::barang');
 
+$routes->group('katalog-website', ['filter' => 'super'], function ($routes) {
+	$routes->get('/', 'KatalogWebsite::index');
+	$routes->get('baru', 'KatalogWebsite::form');
+	$routes->get('edit/(:num)', 'KatalogWebsite::form/$1');
+	$routes->post('simpan', 'KatalogWebsite::save');
+	$routes->post('simpan/(:num)', 'KatalogWebsite::save/$1');
+	$routes->post('kategori', 'KatalogWebsite::saveCategory');
+	$routes->post('kategori/(:num)', 'KatalogWebsite::saveCategory/$1');
+});
+
 $routes->group('', ['filter' => 'auth'], function ($routes) {
 	$routes->get('/karyawan', 'Finance::index');
 	$routes->get('/karyawan/pengaturan', 'Finance::setting');
